@@ -48,11 +48,11 @@ echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14
 if [[ $sdk_only == no ]]; then
   echo 'Git, Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
-  if [[ $platform == Darwin ]]; then echo 'macOS: Oh My Zsh, Mole.app, OrbStack, Apple Command Line Tools.'; else echo 'Linux: Bash.'; fi
+  if [[ $platform == Darwin ]]; then echo 'macOS: PlistEdit Pro, Oh My Zsh, Mole.app, OrbStack, Apple Command Line Tools.'; else echo 'Linux: Bash.'; fi
   if [[ $platform == Linux ]] && command -v apt-get >/dev/null; then echo 'APT: refresh package index and install missing base packages, including openssh-server.'; fi
 fi
-if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: ClashMac.'; fi
-if [[ $desktop == yes ]]; then echo 'Personal: Obsidian, VS Code, Toolbox, Claude Desktop, Antigravity Desktop, T3 Code, Zulip, Bruno, Zed, Tailscale and platform-specific apps.'; fi
+if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: Mos, WeType (replace ABC when permitted), ClashMac.'; fi
+if [[ $desktop == yes ]]; then echo 'Personal: Another Redis Desktop Manager, DBX, Obsidian, VS Code, Toolbox, Claude Desktop, Antigravity Desktop, T3 Code, Zulip, Bruno, Zed, Tailscale and platform-specific apps.'; fi
 [[ $plan == no ]] || exit 0
 
 if [[ $sdk_only == yes ]]; then install_sdks; exit; fi
@@ -195,16 +195,65 @@ if [[ $platform == Darwin ]]; then
     fi
     has_app "$2"
   }
-  apps=('mole-app|Mole' 'magpie|magpie' 'sublime-text|Sublime Text'
+  apps=('plistedit-pro|PlistEdit Pro' 'mole-app|Mole' 'magpie|magpie' 'sublime-text|Sublime Text'
         'google-chrome|Google Chrome' 'orbstack|OrbStack' 'ghostty|Ghostty')
   if [[ $desktop == yes ]]; then
-    apps+=('antigravity|Antigravity' 'claude|Claude' 'obsidian|Obsidian' 't3-code|T3 Code (Beta)'
+    apps+=('another-redis-desktop-manager|Another Redis Desktop Manager' 'dbx|DBX' 'mos|Mos'
+           'antigravity|Antigravity' 'claude|Claude' 'obsidian|Obsidian' 't3-code|T3 Code (Beta)'
            'zed|Zed' 'aldente|AlDente' 'bruno|Bruno' 'zulip|Zulip' 'microsoft-outlook|Microsoft Outlook'
            'chatgpt|ChatGPT' 'visual-studio-code|Visual Studio Code' 'jetbrains-toolbox|JetBrains Toolbox'
            'tailscale-app|Tailscale' 'hapigo|HapiGo')
   fi
   for app in "${apps[@]}"; do step "${app%%|*}" cask "${app%%|*}" "${app#*|}"; done
   if [[ $desktop == yes ]]; then
+    setup_wetype() {
+      local im='/Library/Input Methods/WeType.app'
+      if [[ ! -x "$im/Contents/MacOS/WeType" ]]; then
+        if [[ -n $(brew list --versions --cask wetype 2>/dev/null) ]]; then
+          brew reinstall --cask wetype || return 1
+        else
+          brew install --cask wetype || return 1
+        fi
+      fi
+      [[ -x "$im/Contents/MacOS/WeType" ]] || return 1
+      # Use the current login session's input-source API. macOS may protect the last layout.
+      xcrun clang -x c -framework Carbon -o "$work/wetype-input" - <<'C' || return 1
+#include <Carbon/Carbon.h>
+
+static TISInputSourceRef source(CFArrayRef list, CFStringRef id) {
+    for (CFIndex i = 0; i < CFArrayGetCount(list); ++i) {
+        TISInputSourceRef item = (TISInputSourceRef)CFArrayGetValueAtIndex(list, i);
+        CFStringRef key = TISGetInputSourceProperty(item, kTISPropertyInputSourceID);
+        if (key && CFEqual(key, id)) return item;
+    }
+    return NULL;
+}
+
+static Boolean enabled(TISInputSourceRef item) {
+    return item && TISGetInputSourceProperty(item, kTISPropertyInputSourceIsEnabled) == kCFBooleanTrue;
+}
+
+int main(void) {
+    CFArrayRef list = TISCreateInputSourceList(NULL, true);
+    if (!list) return 1;
+    TISInputSourceRef ime = source(list, CFSTR("com.tencent.inputmethod.wetype.pinyin"));
+    TISInputSourceRef abc = source(list, CFSTR("com.apple.keylayout.ABC"));
+    if (!ime || (!enabled(ime) && TISEnableInputSource(ime) != noErr)) return 1;
+    if (!enabled(abc)) return 0;
+    if (TISSelectInputSource(ime) != noErr) return 1;
+    TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
+    CFStringRef id = current ? TISGetInputSourceProperty(current, kTISPropertyInputSourceID) : NULL;
+    if (!id || !CFEqual(id, CFSTR("com.tencent.inputmethod.wetype.pinyin"))) return 1;
+    if (TISDisableInputSource(abc) != noErr) return 1;
+    CFArrayRef after = TISCreateInputSourceList(NULL, false);
+    return !after || source(after, CFSTR("com.apple.keylayout.ABC")) != NULL;
+}
+C
+      if ! "$work/wetype-input"; then
+        manual+=('微信输入法 / ABC：在系统设置 → 键盘 → 文本输入 → 编辑中添加并选用微信输入法，再选 ABC 点减号。若减号不可用，保留 ABC。若微信输入法尚未出现，可注销再登录后重跑。')
+      fi
+    }
+    step 'WeType' setup_wetype
     install_clashmac() (
       has_app ClashMac && return 0
       local version=27.1.9 digest=32479cca305b0e1477450b02233d18e75c162a9b98e8ea0a1077329d64dc07d7
@@ -291,6 +340,13 @@ else
     flatpak info "$app" >/dev/null 2>&1 && continue
     step "$app" flatpak install --user -y flathub "$app"
   done
+  if [[ $desktop == yes ]] && ! flatpak info com.dbxio.dbx >/dev/null 2>&1; then
+    install_dbx() {
+      flatpak remote-add --user --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo &&
+        flatpak install --user -y flatpark com.dbxio.dbx
+    }
+    step DBX install_dbx
+  fi
   case $(uname -m) in
     x86_64) mag_arch=amd64; t3_arch=x86_64 ;;
     aarch64|arm64) mag_arch=arm64; t3_arch=arm64 ;;
@@ -306,9 +362,14 @@ else
   }
   if [[ -n $mag_arch ]]; then
     step magpie release_binary magpie "https://github.com/yetone/magpie-releases/releases/latest/download/magpie-linux-$mag_arch"
+    if [[ $desktop == yes ]]; then
+      step 'Another Redis Desktop Manager' release_binary another-redis-desktop-manager \
+        "https://github.com/qishibo/AnotherRedisDesktopManager/releases/download/v1.7.4/Another-Redis-Desktop-Manager-linux-1.7.4-$t3_arch.AppImage"
+    fi
     [[ $desktop == no ]] || step 'T3 Code' release_binary t3-code "https://github.com/pingdotgg/t3code/releases/latest/download/T3-Code-$t3_arch.AppImage"
   else
     manual+=('T3 Code and magpie: check upstream builds for this CPU')
+    [[ $desktop == no ]] || manual+=('Another Redis Desktop Manager: check upstream builds for this CPU')
   fi
   if ! command -v ghostty >/dev/null; then
     if command -v pacman >/dev/null; then step Ghostty sudo pacman -S --needed --noconfirm ghostty
