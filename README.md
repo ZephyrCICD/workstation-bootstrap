@@ -1,55 +1,54 @@
 # Workstation Bootstrap
 
-用 mise 准备 macOS、Linux 和 Windows 开发环境，并设置 Starship 终端提示符。以目标用户身份打开终端运行。Windows 需要 App Installer 提供的 WinGet，Unix 需要 Bash 和 curl。Linux 支持 apt、dnf 和 pacman，可在其他发行版预装所需基础工具后运行。
+新机器可以只装基础环境，也可以选择个人入口，一次装完基础和个人软件。以目标用户身份执行。中断后重新运行原命令即可。
 
-## macOS 或 Linux
+## macOS / Linux
+
+仅安装基础环境：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/install.sh -o workstation-install.sh && bash workstation-install.sh --desktop
+curl -fsSL https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/install.sh -o workstation.sh && bash workstation.sh
+```
+
+安装基础环境和个人软件：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/personal.sh -o workstation-personal.sh && bash workstation-personal.sh
 ```
 
 ## Windows PowerShell
 
 ```powershell
-$script = Join-Path $env:TEMP 'workstation-install.ps1'
-Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/install.ps1' -OutFile $script -ErrorAction Stop
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Desktop
+# 基础环境用 install.ps1；基础加个人软件改为 personal.ps1
+$entry = 'install.ps1'
+$file = Join-Path $env:TEMP "workstation-$entry"
+Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/$entry" -OutFile $file -ErrorAction Stop
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file
 ```
 
-去掉 `--desktop` 或 `-Desktop` 可只装开发环境。用 `--plan` 或 `-Plan` 查看计划。已有 mise 时，`--sdk-only` 或 `-SdkOnly` 只安装并验证 SDK。Unix 软件包管理器可能会提示输入管理员密码，Windows 商店软件可能要求登录。
+WSL 默认使用 **WSL 2 + Ubuntu-24.04**。Windows 入口把开发工具装在 Windows 用户环境中。如果也需要在 Ubuntu 内使用独立的 Linux 开发环境，完成发行版首次初始化后，在 Ubuntu 终端执行上面的 Linux 安装命令。两个 Windows 入口均接受发行版名和 WSL 版本。可先用 `wsl --list --online` 查询可用名字，例如：
 
-Windows 默认安装 WSL。首次启用系统组件时，请接受 Windows 的管理员授权提示。如果提示需要重启，请重启后重新执行脚本。当前用户已有 Linux 发行版时会沿用它，新设备默认安装 Ubuntu。运行 `wsl -l -v` 查看状态，首次运行 `wsl -d Ubuntu` 时完成 Linux 用户初始化。[Microsoft WSL 安装说明](https://learn.microsoft.com/windows/wsl/install)
-
-## SDK 与主题
-
-| 工具 | 默认配置 |
-| --- | --- |
-| JDK | Zulu 8、Temurin 17、Temurin 25，全局使用 17 |
-| Maven | 3.6.3 |
-| Node | 24 系列 |
-| Python | 3.14 系列 |
-| Shell | macOS 和 Linux 配置 Oh My Zsh、Git 插件、自动建议、语法高亮、zoxide 和 Starship。Linux 同时配置 Bash。Windows 配置执行脚本所用 PowerShell 的用户配置文件。 |
-
-mise 在用户全局配置里更新上述默认版本。项目可以用自己的 mise.toml 覆盖。JDK、Node 和 Python 的系列选择会解析适合系统的补丁版本。打开新终端后可执行以下命令检查，或在项目目录中验证覆盖后的版本。
-
-```sh
-mise exec -- java -version
-mise exec java@temurin-25 -- javac -version
-mise exec -- mvn -v
-mise exec -- node -v
-mise exec -- python --version
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-22.04 -WslVersion 2
 ```
 
-GUI 插件可在项目目录运行 `mise which node` 来获取可填写的完整路径；需要 JDK 目录的 IDE 使用 `mise where java@temurin-17`。macOS/Linux 的 shims 默认位于 ~/.local/share/mise/shims，Windows 默认位于 %LOCALAPPDATA%\mise\shims。在插件自己的命令执行环境中核对 Maven 和 Java 版本。
+脚本设置新发行版默认 WSL 版本，检查目标发行版是否已注册。已安装但版本不同的目标会执行转换。首次启用系统功能可能要求管理员授权和重启，重启后用相同参数重跑。用 `wsl -l -v` 核对，首次运行 `wsl -d Ubuntu-24.04`（或指定的名称）完成用户初始化。
 
-## 软件范围
+## 安装范围
 
-基础安装包括 Git、mise、Codex CLI、Claude Code 和 Antigravity CLI（命令为 `agy`）。Codex 使用 OpenAI 的独立安装器。桌面选项也包含专有软件，许可、登录和首次系统授权由对应应用处理。
+| 平台 | 基础环境 | 个人入口额外安装 |
+| --- | --- | --- |
+| 共用 | Git、mise、JDK 8 / 17 / 25（默认 17）、Maven 3.6.3、Node 24、Python 3.14、Go、Codex CLI、Claude Code、Antigravity CLI、Starship、zoxide | VS Code、JetBrains Toolbox、Claude Desktop、Obsidian、T3 Code、Zulip、Bruno、Zed、Tailscale、Antigravity Desktop（按平台可用性安装） |
+| macOS | Homebrew、Oh My Zsh、Mole.app、magpie、Sublime Text、Chrome、Ghostty、OrbStack、Xcode（通过 mas，可能需要先登录 Mac App Store） | AlDente、HapiGo、Outlook、ChatGPT、Apple Silicon 版 n2n；Hillstone Secure Connect 按网关要求手动选择 |
+| Linux | 发行版基础包、Homebrew（x86_64/ARM64）、Oh My Zsh、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
+| Windows | WSL、WinGet、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
 
-| 平台 | 桌面选项 |
-| --- | --- |
-| macOS | Homebrew 安装 Mole.app、 Antigravity Desktop、Claude Desktop、Ghostty、Obsidian、T3 Code、Zed、magpie、AlDente、Bruno、Zulip、Outlook、ChatGPT、OrbStack、VS Code 和 JetBrains Toolbox。 |
-| Linux | Antigravity Desktop 使用 Google 的 x64/ARM64 压缩包安装到用户目录，并添加应用菜单入口。Claude Desktop 使用 Anthropic 的 APT 源，支持 Ubuntu 22.04+、Debian 12+ 的 amd64/arm64。Flatpak 安装 Obsidian、Zed、Bruno、Zulip、VS Code、JetBrains Toolbox。在 x86_64 和 arm64 上通过上游 release 安装 T3 Code AppImage 和 magpie，到 ~/.local/bin。Ghostty 按发行版安装。 |
-| Windows | WinGet 安装 Antigravity Desktop、Claude Desktop、Obsidian、T3 Code、Zed、Bruno、Zulip、VS Code 和 JetBrains Toolbox。通过 Microsoft Store 安装 ChatGPT 和 Outlook。脚本末尾提供 magpie 下载入口。 |
+Apple Silicon 的 n2n 使用 fork 已发布的安装器，安装 edge、supernode 以及需要的 TAP/TUN 驱动。若 macOS 提示审批系统扩展，请完成系统设置中的授权并按提示重启。个人网络参数与 SSH 身份通过自己的私有介质恢复。[n2n 发布包](https://github.com/ZephyrCICD/n2n/releases/tag/v3.0.0-m1.5)
 
-运行后按终端输出重试失败项目。在 Toolbox 中选择 IDE。个人 SSH 身份、Git 用户信息、公司仓库、VPN、应用授权和工作目录通过自己的私有介质另行迁移。本仓库采用 MIT 许可。
+## 续装与验证
+
+重新执行同一入口即可续装。macOS 查询应用包及其可执行文件、Homebrew 安装记录；Windows 查询 WinGet、WSL 注册信息和独立程序；Linux 查询系统包、Flatpak 或独立程序。mise 复用已安装的相应版本。手动安装或登录、驱动授权等事项见运行输出。下载被打断的包可能需要重新下载。
+
+使用 `--plan` / `-Plan` 预览。原有的 `--desktop` / `-Desktop` 兼容入口仍包含基础和个人软件。已有 mise 时可通过基础入口指定 `--sdk-only` / `-SdkOnly`，只安装和验证 SDK。macOS/Linux 需要 Bash 和 curl；Windows 需要 WinGet。在项目目录用 mise 配置覆盖全局版本。可执行 `mise exec -- mvn -v`、`mise exec -- go version` 检查。GUI 插件可使用 `mise which node` 和 `mise where java@temurin-17` 给出的实际路径。
+
+代码采用 MIT 许可。

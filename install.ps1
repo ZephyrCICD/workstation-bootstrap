@@ -1,21 +1,38 @@
 [CmdletBinding()]
-param([switch]$Plan, [switch]$Desktop, [switch]$SdkOnly)
+param(
+    [switch]$Plan, [Alias('Personal')][switch]$Desktop, [switch]$SdkOnly,
+    [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$WslDistro = 'Ubuntu-24.04',
+    [ValidateSet(1,2)][int]$WslVersion = 2
+)
 $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
-Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14.'
-if (!$SdkOnly) { Write-Output 'WSL (Ubuntu on a fresh install), Git, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).' }
-if ($Desktop) { Write-Output 'Install desktop applications including Antigravity Desktop and Claude Desktop.' }
+Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go.'
+if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), Git, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
+if ($Desktop) { Write-Output 'Personal apps: Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
 if ($Plan) { return }
 
 function Invoke-Mise {
     & mise @args
     if ($LASTEXITCODE -ne 0) { throw "mise $args failed ($LASTEXITCODE)" }
 }
+function Get-InstalledToolPath([string]$Spec) {
+    $ErrorActionPreference = 'Continue'
+    $path = & mise where $Spec 2>$null
+    if ($LASTEXITCODE -eq 0) { return $path }
+}
 function Install-Sdks {
     Push-Location $env:USERPROFILE
     try {
-        Invoke-Mise install java@zulu-8 java@temurin-25
-        Invoke-Mise use --global java@temurin-17 maven@3.6.3 node@24 python@3.14
+        foreach ($spec in 'java@zulu-8','java@temurin-25') {
+            if (!(Get-InstalledToolPath $spec)) { Invoke-Mise install $spec }
+        }
+        $tools = foreach ($spec in 'java@temurin-17','maven@3.6.3','node@24','python@3.14','go@latest') {
+            $installed = Get-InstalledToolPath $spec
+            if ($installed) {
+                ($spec.Split('@')[0] + '@' + (Split-Path -Leaf $installed))
+            } else { $spec }
+        }
+        Invoke-Mise use --global @tools
         Invoke-Mise reshim
         foreach ($jdk in 'zulu-8', 'temurin-17', 'temurin-25') {
             Invoke-Mise exec "java@$jdk" -- javac -version
@@ -25,6 +42,7 @@ function Install-Sdks {
         Invoke-Mise exec -- cmd /d /c mvn -v
         Invoke-Mise exec -- node --version
         Invoke-Mise exec -- python --version
+        Invoke-Mise exec -- go version
     } finally { Pop-Location }
 }
 if ($SdkOnly) { Install-Sdks; return }
@@ -48,22 +66,31 @@ function Install-Wsl {
         }
     }
 
+    & $wsl --set-default-version $WslVersion
+    if ($LASTEXITCODE -ne 0) { throw "Could not set WSL default version to $WslVersion. Check virtualization and Windows features, restart and retry." }
     $existing = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue |
-        Where-Object { $_.GetValue('DistributionName') }
-    if ($existing) { Write-Output 'WSL already has a registered distribution.'; return }
-
-    & $wsl --install -d Ubuntu --no-launch
+        Where-Object { $_.GetValue('DistributionName') -eq $WslDistro }
+    if ($existing) {
+        if ($existing.GetValue('Version') -ne $WslVersion) {
+            & $wsl --set-version $WslDistro $WslVersion
+            if ($LASTEXITCODE -ne 0) { throw "WSL version conversion failed for $WslDistro." }
+        }
+        return
+    }
+    & $wsl --install -d $WslDistro --no-launch
     if ($LASTEXITCODE -eq 3010) {
-        Write-Warning 'Restart Windows and rerun this script to finish Ubuntu setup.'
+        Write-Warning "Restart and rerun with the same -WslDistro $WslDistro."
     } elseif ($LASTEXITCODE -ne 0) {
-        throw "Ubuntu installation failed ($LASTEXITCODE). If Windows requested a restart, restart and rerun."
+        throw "Installation of $WslDistro failed ($LASTEXITCODE). Check wsl --list --online and any pending restart."
     } else {
-        Write-Output 'Open Ubuntu with wsl -d Ubuntu to complete first-time user setup.'
+        Write-Output "Open wsl -d $WslDistro to complete first-time user setup."
     }
 }
 try { Install-Wsl } catch { $failures.Add("WSL: $_") }
 
 function Install-App([string]$Id, [string]$Source = 'winget') {
+    & winget list --exact --id $Id --source $Source --accept-source-agreements *> $null
+    if ($LASTEXITCODE -eq 0) { Write-Output "Installed: $Id"; return }
     & winget install --exact --id $Id --source $Source --accept-package-agreements --accept-source-agreements
     # APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE also means already current.
     if ($LASTEXITCODE -notin 0, -1978335189, 3010) { $failures.Add("$Id ($LASTEXITCODE)") }
@@ -92,21 +119,46 @@ if (Get-Command zoxide -ErrorAction SilentlyContinue) { zoxide init powershell |
 if (Get-Command starship -ErrorAction SilentlyContinue) { starship init powershell | Out-String | Invoke-Expression }
 '@ | Add-Content -LiteralPath $profileFile
 }
-$installer = Join-Path ([IO.Path]::GetTempPath()) ("codex-" + [guid]::NewGuid() + ".ps1")
-try {
-    Invoke-WebRequest -UseBasicParsing 'https://chatgpt.com/codex/install.ps1' -OutFile $installer
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
-    if ($LASTEXITCODE -ne 0) { throw "installer exit $LASTEXITCODE" }
-} catch { $failures.Add("Codex CLI: $_") }
-finally { Remove-Item -LiteralPath $installer -ErrorAction SilentlyContinue }
+$codex = Get-Command codex -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($codex) { & $codex.Source --version }
+if (!$codex -or $LASTEXITCODE -ne 0) {
+    $installer = Join-Path ([IO.Path]::GetTempPath()) ("codex-" + [guid]::NewGuid() + ".ps1")
+    try {
+        Invoke-WebRequest -UseBasicParsing 'https://chatgpt.com/codex/install.ps1' -OutFile $installer
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
+        if ($LASTEXITCODE -ne 0) { throw "installer exit $LASTEXITCODE" }
+    } catch { $failures.Add("Codex CLI: $_") }
+    finally { Remove-Item -LiteralPath $installer -ErrorAction SilentlyContinue }
+}
 Install-App 'Anthropic.ClaudeCode'
 Install-App 'Google.AntigravityCLI'
+Install-App 'Google.Chrome'
+Install-App 'SublimeHQ.SublimeText.4'
+function Install-Magpie {
+    $dir = Join-Path $env:LOCALAPPDATA 'Programs\magpie'
+    $exe = Join-Path $dir 'magpie.exe'
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf) -and !(Get-Command magpie.exe -ErrorAction SilentlyContinue)) {
+        $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+        $cpu = @{ X64='amd64'; Arm64='arm64' }[$arch]
+        if (!$cpu) { throw "No magpie release for $arch" }
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        Invoke-WebRequest -UseBasicParsing "https://github.com/yetone/magpie-releases/releases/latest/download/magpie-windows-$cpu.exe" -OutFile "$exe.partial"
+        Move-Item -Force "$exe.partial" $exe
+    }
+    if (Test-Path -LiteralPath $exe) {
+        $menu = [Environment]::GetFolderPath('Programs')
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $menu 'magpie.lnk'))
+        $shortcut.TargetPath = $exe
+        $shortcut.Save()
+    }
+}
+try { Install-Magpie } catch { $failures.Add("magpie: $_") }
 if ($Desktop) {
     foreach ($id in 'Google.Antigravity','Anthropic.Claude','Obsidian.Obsidian','T3Tools.T3Code','ZedIndustries.Zed','Bruno.Bruno',
-        'Zulip.Zulip','Microsoft.VisualStudioCode','JetBrains.Toolbox') { Install-App $id }
+        'Zulip.Zulip','Tailscale.Tailscale','Microsoft.VisualStudioCode','JetBrains.Toolbox') { Install-App $id }
     Install-App '9NT1R1C2HH7J' 'msstore' # ChatGPT
     Install-App '9NRX63209R7B' 'msstore' # Outlook
-    Write-Output 'Manual install: magpie for Windows from https://github.com/yetone/magpie-releases/releases'
+    Write-Output 'Manual if needed: select the Hillstone Secure Connect client supplied for your VPN gateway.'
 }
 if ($failures.Count) { throw ("Retry or install manually: " + ($failures -join ', ')) }
 Write-Output 'Open a new PowerShell session to load the prompt and SDKs.'
