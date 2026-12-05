@@ -33,8 +33,8 @@ platform=$(uname -s)
 case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit 2 ;; esac
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
 echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14."
-if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI, Claude Code.'; fi
-if [[ $desktop == yes ]]; then echo 'Install available desktop applications for this platform.'; fi
+if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).'; fi
+if [[ $desktop == yes ]]; then echo 'Install desktop applications including Antigravity Desktop and Claude Desktop.'; fi
 [[ $plan == no ]] || exit 0
 
 if [[ $sdk_only == yes ]]; then install_sdks; exit; fi
@@ -128,11 +128,49 @@ BASHRC
 fi
 step 'Codex CLI' install_cli codex https://chatgpt.com/codex/install.sh /bin/sh
 step 'Claude Code' install_cli claude https://claude.ai/install.sh /bin/bash
+step 'Antigravity CLI' install_cli agy https://antigravity.google/cli/install.sh /bin/bash
 if [[ $desktop == yes && $platform == Darwin ]]; then
-  for app in ghostty obsidian t3-code zed magpie aldente bruno zulip microsoft-outlook chatgpt orbstack visual-studio-code jetbrains-toolbox; do
+  for app in antigravity claude ghostty obsidian t3-code zed magpie aldente bruno zulip microsoft-outlook chatgpt orbstack visual-studio-code jetbrains-toolbox; do
     step "$app" brew install --cask "$app"
   done
 elif [[ $desktop == yes ]]; then
+  install_antigravity_desktop() {
+    local arch=$1 build=2.38.0-4725664708952064
+    local base="${XDG_DATA_HOME:-$HOME/.local/share}" pkg="$work/antigravity"
+    local dest="$base/workstation-bootstrap/antigravity-$build"
+    if [[ ! -x "$dest/Antigravity" ]]; then
+      curl --proto '=https' -fsSL --retry 3 \
+        "https://storage.googleapis.com/antigravity-public/antigravity-hub/$build/linux-$arch/Antigravity.tar.gz" \
+        -o "$work/antigravity.tar.gz" || return 1
+      mkdir -p "$pkg" "${dest%/*}" &&
+        tar -xzf "$work/antigravity.tar.gz" --strip-components=1 -C "$pkg" &&
+        [[ -x "$pkg/Antigravity" ]] && mv -T "$pkg" "$dest" || return 1
+    fi
+    mkdir -p "$base/applications" || return 1
+    printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Antigravity' \
+      "Exec=\"$dest/Antigravity\"" 'Categories=Development;' > "$base/applications/google-antigravity.desktop"
+  }
+  case $(uname -m) in
+    x86_64) step 'Antigravity Desktop' install_antigravity_desktop x64 ;;
+    aarch64|arm64) step 'Antigravity Desktop' install_antigravity_desktop arm ;;
+    *) manual+=('Antigravity Desktop: https://antigravity.google/download') ;;
+  esac
+  install_claude_desktop() {
+    local key=/usr/share/keyrings/claude-desktop-archive-keyring.asc
+    curl --proto '=https' -fsSL --retry 3 https://downloads.claude.ai/claude-desktop/key.asc -o "$work/claude-key.asc" &&
+      sudo install -m 644 "$work/claude-key.asc" "$key" &&
+      printf 'deb [signed-by=%s] https://downloads.claude.ai/claude-desktop/apt/stable stable main\n' "$key" \
+        | sudo tee /etc/apt/sources.list.d/claude-desktop.list >/dev/null &&
+      sudo apt-get update && sudo apt-get install -y claude-desktop
+  }
+  if (source /etc/os-release &&
+      { [[ $ID == ubuntu ]] && dpkg --compare-versions "$VERSION_ID" ge 22.04 ||
+        [[ $ID == debian ]] && dpkg --compare-versions "$VERSION_ID" ge 12; } &&
+      [[ $(dpkg --print-architecture) =~ ^(amd64|arm64)$ ]]); then
+    step 'Claude Desktop' install_claude_desktop
+  else
+    manual+=('Claude Desktop Linux beta requires Ubuntu 22.04+ or Debian 12+ on x64/arm64: https://claude.com/download')
+  fi
   if ! command -v flatpak >/dev/null; then
     if command -v apt-get >/dev/null; then step Flatpak sudo apt-get install -y flatpak
     elif command -v dnf >/dev/null; then step Flatpak sudo dnf install -y flatpak

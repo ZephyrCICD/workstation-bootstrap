@@ -3,8 +3,8 @@ param([switch]$Plan, [switch]$Desktop, [switch]$SdkOnly)
 $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14.'
-if (!$SdkOnly) { Write-Output 'Git, Starship, zoxide, Codex CLI, Claude Code.' }
-if ($Desktop) { Write-Output 'Install available desktop applications via WinGet and Microsoft Store.' }
+if (!$SdkOnly) { Write-Output 'Git, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).' }
+if ($Desktop) { Write-Output 'Install desktop applications including Antigravity Desktop and Claude Desktop.' }
 if ($Plan) { return }
 
 function Invoke-Mise {
@@ -66,8 +66,9 @@ try {
 } catch { $failures.Add("Codex CLI: $_") }
 finally { Remove-Item -LiteralPath $installer -ErrorAction SilentlyContinue }
 Install-App 'Anthropic.ClaudeCode'
+Install-App 'Google.AntigravityCLI'
 if ($Desktop) {
-    foreach ($id in 'Obsidian.Obsidian','T3Tools.T3Code','ZedIndustries.Zed','Bruno.Bruno',
+    foreach ($id in 'Google.Antigravity','Anthropic.Claude','Obsidian.Obsidian','T3Tools.T3Code','ZedIndustries.Zed','Bruno.Bruno',
         'Zulip.Zulip','Microsoft.VisualStudioCode','JetBrains.Toolbox') { Install-App $id }
     Install-App '9NT1R1C2HH7J' 'msstore' # ChatGPT
     Install-App '9NRX63209R7B' 'msstore' # Outlook

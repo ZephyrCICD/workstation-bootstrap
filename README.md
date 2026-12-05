@@ -42,12 +42,12 @@ GUI 插件可在项目目录运行 `mise which node` 来获取可填写的完整
 
 ## 软件范围
 
-基础安装包括 Git、mise、Codex CLI 和 Claude Code。Codex 使用 OpenAI 的独立安装器。桌面选项也包含专有软件，许可、登录和首次系统授权由对应应用处理。
+基础安装包括 Git、mise、Codex CLI、Claude Code 和 Antigravity CLI（命令为 `agy`）。Codex 使用 OpenAI 的独立安装器。桌面选项也包含专有软件，许可、登录和首次系统授权由对应应用处理。
 
 | 平台 | 桌面选项 |
 | --- | --- |
-| macOS | Homebrew 安装 Ghostty、Obsidian、T3 Code、Zed、magpie、AlDente、Bruno、Zulip、Outlook、ChatGPT、OrbStack、VS Code 和 JetBrains Toolbox。 |
-| Linux | Flatpak 安装 Obsidian、Zed、Bruno、Zulip、VS Code、JetBrains Toolbox。在 x86_64 和 arm64 上通过上游 release 安装 T3 Code AppImage 和 magpie，到 ~/.local/bin。Ghostty 按发行版安装。 |
-| Windows | WinGet 安装 Obsidian、T3 Code、Zed、Bruno、Zulip、VS Code 和 JetBrains Toolbox。通过 Microsoft Store 安装 ChatGPT 和 Outlook。脚本末尾提供 magpie 下载入口。 |
+| macOS | Homebrew 安装 Antigravity Desktop、Claude Desktop、Ghostty、Obsidian、T3 Code、Zed、magpie、AlDente、Bruno、Zulip、Outlook、ChatGPT、OrbStack、VS Code 和 JetBrains Toolbox。 |
+| Linux | Antigravity Desktop 使用 Google 的 x64/ARM64 压缩包安装到用户目录，并添加应用菜单入口。Claude Desktop 使用 Anthropic 的 APT 源，支持 Ubuntu 22.04+、Debian 12+ 的 amd64/arm64。Flatpak 安装 Obsidian、Zed、Bruno、Zulip、VS Code、JetBrains Toolbox。在 x86_64 和 arm64 上通过上游 release 安装 T3 Code AppImage 和 magpie，到 ~/.local/bin。Ghostty 按发行版安装。 |
+| Windows | WinGet 安装 Antigravity Desktop、Claude Desktop、Obsidian、T3 Code、Zed、Bruno、Zulip、VS Code 和 JetBrains Toolbox。通过 Microsoft Store 安装 ChatGPT 和 Outlook。脚本末尾提供 magpie 下载入口。 |
 
 运行后按终端输出重试失败项目。在 Toolbox 中选择 IDE。个人 SSH 身份、Git 用户信息、公司仓库、VPN、应用授权和工作目录通过自己的私有介质另行迁移。本仓库采用 MIT 许可。
