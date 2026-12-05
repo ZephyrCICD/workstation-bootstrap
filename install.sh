@@ -45,10 +45,10 @@ platform=$(uname -s)
 case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit 2 ;; esac
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
 echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go."
-if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'; fi
 if [[ $sdk_only == no ]]; then
+  echo 'Git, Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
-  [[ $platform != Darwin ]] || echo 'macOS: Mole.app, OrbStack, Xcode.'
+  if [[ $platform == Darwin ]]; then echo 'macOS: Oh My Zsh, Mole.app, OrbStack, Xcode.'; else echo 'Linux: Bash.'; fi
   if [[ $platform == Linux ]] && command -v apt-get >/dev/null; then echo 'APT: refresh package index and install missing base packages, including openssh-server.'; fi
 fi
 if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: ClashMac.'; fi
@@ -92,16 +92,16 @@ else
   if command -v apt-get >/dev/null; then
     sudo apt-get update
     missing=()
-    for dep in openssh-server curl ca-certificates git zsh unzip tar xz-utils build-essential procps file; do
+    for dep in openssh-server curl ca-certificates git unzip tar xz-utils build-essential procps file; do
       [[ $(dpkg-query -W -f='${db:Status-Status}' "$dep" 2>/dev/null) == installed ]] || missing+=("$dep")
     done
     if (( ${#missing[@]} )); then sudo apt-get install -y "${missing[@]}"; fi
   elif command -v dnf >/dev/null; then
-    sudo dnf install -y curl git zsh unzip tar xz gcc gcc-c++ make file procps-ng
+    sudo dnf install -y curl git unzip tar xz gcc gcc-c++ make file procps-ng
   elif command -v pacman >/dev/null; then
-    sudo pacman -S --needed --noconfirm curl git zsh unzip tar xz base-devel
+    sudo pacman -S --needed --noconfirm curl git unzip tar xz base-devel
   else
-    for cmd in curl git zsh unzip tar; do command -v "$cmd" || { echo "Install $cmd and retry"; exit 1; }; done
+    for cmd in curl git unzip tar; do command -v "$cmd" || { echo "Install $cmd and retry"; exit 1; }; done
   fi
   command -v mise >/dev/null || download_run https://mise.run /bin/sh
   mise use --global starship@latest
@@ -118,25 +118,26 @@ install_plugin_repo() {
   if [[ -e $dest ]]; then mv "$dest" "$staging.previous" || return 1; fi
   mv "$staging" "$dest"
 }
-omz_dir="$HOME/.oh-my-zsh"
-step 'Oh My Zsh' install_plugin_repo https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir" oh-my-zsh.sh
-for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
-  step "$plugin" install_plugin_repo "https://github.com/zsh-users/$plugin.git" "$omz_dir/custom/plugins/$plugin" "$plugin.zsh"
-done
 append_block() {
   local file=$1 marker='# workstation-bootstrap'
   if [[ -f $file ]] && grep -Fxq "$marker" "$file"; then cat >/dev/null; return; fi
   { printf '\n%s\n' "$marker"; cat; } >> "$file"
 }
-zd="${ZDOTDIR:-$HOME}"
-mkdir -p "$zd"
-append_block "$zd/.zshenv" <<'ZSH'
+if [[ $platform == Darwin ]]; then
+  omz_dir="$HOME/.oh-my-zsh"
+  step 'Oh My Zsh' install_plugin_repo https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir" oh-my-zsh.sh
+  for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+    step "$plugin" install_plugin_repo "https://github.com/zsh-users/$plugin.git" "$omz_dir/custom/plugins/$plugin" "$plugin.zsh"
+  done
+  zd="${ZDOTDIR:-$HOME}"
+  mkdir -p "$zd"
+  append_block "$zd/.zshenv" <<'ZSH'
 typeset -U path
 path=("$HOME/.local/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
 [[ -x /opt/homebrew/bin/brew ]] && path+=(/opt/homebrew/bin)
 export PATH
 ZSH
-append_block "$zd/.zshrc" <<'ZSH'
+  append_block "$zd/.zshrc" <<'ZSH'
 export ZSH="$HOME/.oh-my-zsh"
 if [[ -r "$ZSH/oh-my-zsh.sh" && -z ${ZSH_CACHE_DIR:-} ]]; then
   ZSH_THEME=""
@@ -150,7 +151,7 @@ if [[ -r "$ZSH/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zs
   source "$ZSH/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi
 ZSH
-if [[ $platform == Linux ]]; then
+else
   append_block "$HOME/.bashrc" <<'BASHRC'
 export PATH="$HOME/.local/bin:${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims:$PATH"
 command -v mise >/dev/null && eval "$(mise activate bash)"
@@ -310,4 +311,4 @@ else
 fi
 if (( ${#manual[@]} )); then printf 'Manual installation: %s\n' "${manual[@]}"; fi
 if (( ${#failed[@]} )); then printf 'Retry or install manually: %s\n' "${failed[@]}" >&2; exit 1; fi
-echo 'Open a new shell. Run zsh for the configured Zsh prompt.'
+if [[ $platform == Darwin ]]; then echo 'Open a new Zsh session.'; else echo 'Open a new Bash session.'; fi

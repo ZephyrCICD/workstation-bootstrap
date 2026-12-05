@@ -40,8 +40,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-
 | --- | --- | --- |
 | 共用 | Git、mise、JDK 8 / 17 / 25（默认 17）、Maven 3.6.3、Node 24、Python 3.14、Go、Codex CLI、Claude Code、Antigravity CLI、Starship | VS Code、JetBrains Toolbox、Claude Desktop、Obsidian、T3 Code、Zulip、Bruno、Zed、Tailscale、Antigravity Desktop（按平台可用性安装） |
 | macOS | Homebrew、Oh My Zsh、Mole.app、magpie、Sublime Text、Chrome、Ghostty、OrbStack、Xcode（通过 mas，可能需要先登录 Mac App Store） | ClashMac、AlDente、HapiGo、Outlook、ChatGPT、Apple Silicon 版 n2n；Hillstone Secure Connect 按网关要求手动选择 |
-| Linux | 发行版基础包（APT 系统先运行 `apt-get update`，再补装 `openssh-server` 等缺失包）、Oh My Zsh、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
-| Windows | WSL、WinGet、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Clash Verge Rev、Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
+| Linux | 发行版基础包（APT 系统先运行 `apt-get update`，再补装 `openssh-server` 等缺失包）、Bash、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
+| Windows | WSL、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Clash Verge Rev、Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
 
 Apple Silicon 的 n2n 使用 fork 已发布的安装器，安装 edge、supernode 以及需要的 TAP/TUN 驱动。若 macOS 提示审批系统扩展，请完成系统设置中的授权并按提示重启。个人网络参数与 SSH 身份通过自己的私有介质恢复。[n2n 发布包](https://github.com/ZephyrCICD/n2n/releases/tag/v3.0.0-m1.5)
 
@@ -49,6 +49,6 @@ Apple Silicon 的 n2n 使用 fork 已发布的安装器，安装 edge、supernod
 
 重新执行同一入口即可续装。macOS 查询应用包及其可执行文件、Homebrew 安装记录；Windows 查询 WinGet、WSL 注册信息和独立程序；Linux 查询系统包、Flatpak 或独立程序。mise 复用已安装的相应版本。手动安装或登录、驱动授权等事项见运行输出。下载被打断的包可能需要重新下载。
 
-使用 `--plan` / `-Plan` 预览。原有的 `--desktop` / `-Desktop` 兼容入口仍包含基础和个人软件。已有 mise 时可通过基础入口指定 `--sdk-only` / `-SdkOnly`，只安装和验证 SDK。macOS/Linux 需要 Bash 和 curl；Windows 需要 WinGet。在项目目录用 mise 配置覆盖全局版本。可执行 `mise exec -- mvn -v`、`mise exec -- go version` 检查。GUI 插件可使用 `mise which node` 和 `mise where java@temurin-17` 给出的实际路径。
+使用 `--plan` / `-Plan` 预览。原有的 `--desktop` / `-Desktop` 兼容入口仍包含基础和个人软件。已有 mise 时可通过基础入口指定 `--sdk-only` / `-SdkOnly`，只安装和验证 SDK。macOS/Linux 需要 Bash 和 curl；Windows 通过微软的命令行包管理工具 WinGet 检查和安装应用（例如 Git 和 Chrome）。在项目目录用 mise 配置覆盖全局版本。可执行 `mise exec -- mvn -v`、`mise exec -- go version` 检查。GUI 插件可使用 `mise which node` 和 `mise where java@temurin-17` 给出的实际路径。
 
 代码采用 MIT 许可。
