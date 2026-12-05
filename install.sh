@@ -46,7 +46,7 @@ case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
 echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go."
 if [[ $sdk_only == no ]]; then
-  echo 'Git, Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'
+  echo 'Git, GitHub CLI (gh), Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
   if [[ $platform == Darwin ]]; then echo 'macOS: PlistEdit Pro, Oh My Zsh, Mole.app, OrbStack, Apple Command Line Tools.'; else echo 'Linux: Bash.'; fi
   if [[ $platform == Linux ]] && command -v apt-get >/dev/null; then echo 'APT: refresh package index and install missing base packages, including openssh-server.'; fi
@@ -99,6 +99,7 @@ if [[ $platform == Darwin ]]; then
   [[ $(uname -m) == arm64 ]] || brew_path=/usr/local/bin/brew
   if [[ ! -x $brew_path ]]; then download_run https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash; fi
   eval "$("$brew_path" shellenv)"
+  gh --version >/dev/null 2>&1 || step 'GitHub CLI' brew install --formula gh
   for formula in git mise starship; do
     [[ -n $(brew list --versions --formula "$formula" 2>/dev/null) ]] || brew install --formula "$formula"
   done
@@ -118,6 +119,15 @@ else
     for cmd in curl git unzip tar; do command -v "$cmd" || { echo "Install $cmd and retry"; exit 1; }; done
   fi
   command -v mise >/dev/null || download_run https://mise.run /bin/sh
+  if ! gh --version >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null && apt-cache show gh >/dev/null 2>&1; then
+      step 'GitHub CLI' sudo apt-get install -y gh
+    elif command -v pacman >/dev/null; then
+      step 'GitHub CLI' sudo pacman -S --needed --noconfirm github-cli
+    else
+      step 'GitHub CLI' mise use --global gh@latest
+    fi
+  fi
   mise use --global starship@latest
 fi
 step SDKs install_sdks
