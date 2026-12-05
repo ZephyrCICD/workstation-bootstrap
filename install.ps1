@@ -1,0 +1,77 @@
+[CmdletBinding()]
+param([switch]$Plan, [switch]$Desktop, [switch]$SdkOnly)
+$ErrorActionPreference = 'Stop'
+if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
+Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.9.12; Node 24; Python 3.14.'
+if (!$SdkOnly) { Write-Output 'Git, Starship, zoxide, Codex CLI, Claude Code.' }
+if ($Desktop) { Write-Output 'Install available desktop applications via WinGet and Microsoft Store.' }
+if ($Plan) { return }
+
+function Invoke-Mise {
+    & mise @args
+    if ($LASTEXITCODE -ne 0) { throw "mise $args failed ($LASTEXITCODE)" }
+}
+function Install-Sdks {
+    Push-Location $env:USERPROFILE
+    try {
+        Invoke-Mise install java@zulu-8 java@temurin-25
+        Invoke-Mise use --global java@temurin-17 maven@3.9.12 node@24 python@3.14
+        Invoke-Mise reshim
+        foreach ($jdk in 'zulu-8', 'temurin-17', 'temurin-25') {
+            Invoke-Mise exec "java@$jdk" -- javac -version
+        }
+        $version = Invoke-Mise exec -- javac -version
+        if ("$version" -notmatch 'javac 17\.') { throw "Expected JDK 17, got $version" }
+        Invoke-Mise exec -- cmd /d /c mvn -v
+        Invoke-Mise exec -- node --version
+        Invoke-Mise exec -- python --version
+    } finally { Pop-Location }
+}
+if ($SdkOnly) { Install-Sdks; return }
+$failures = [Collections.Generic.List[string]]::new()
+function Install-App([string]$Id, [string]$Source = 'winget') {
+    & winget install --exact --id $Id --source $Source --accept-package-agreements --accept-source-agreements
+    # APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE also means already current.
+    if ($LASTEXITCODE -notin 0, -1978335189, 3010) { $failures.Add("$Id ($LASTEXITCODE)") }
+}
+function Refresh-Path {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' +
+                [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+}
+if (!(Get-Command winget -ErrorAction SilentlyContinue)) { throw 'Install Microsoft App Installer (winget), then rerun.' }
+foreach ($id in 'Git.Git', 'jdx.mise', 'Starship.Starship', 'ajeetdsouza.zoxide') { Install-App $id }
+Refresh-Path
+try { Install-Sdks } catch { $failures.Add($_.Exception.Message) }
+
+$shims = Join-Path $env:LOCALAPPDATA 'mise\shims'
+$userPath = [Environment]::GetEnvironmentVariable('Path','User')
+if ($shims -notin ($userPath -split ';')) { [Environment]::SetEnvironmentVariable('Path', "$shims;$userPath", 'User') }
+$profileFile = $PROFILE.CurrentUserAllHosts
+$marker = '# workstation-bootstrap'
+if (!(Test-Path $profileFile) -or !(Select-String -LiteralPath $profileFile -SimpleMatch $marker -Quiet)) {
+    New-Item -Type Directory -Force (Split-Path $profileFile) | Out-Null
+    @'
+
+# workstation-bootstrap
+if (Get-Command mise -ErrorAction SilentlyContinue) { mise activate pwsh | Out-String | Invoke-Expression }
+if (Get-Command zoxide -ErrorAction SilentlyContinue) { zoxide init powershell | Out-String | Invoke-Expression }
+if (Get-Command starship -ErrorAction SilentlyContinue) { starship init powershell | Out-String | Invoke-Expression }
+'@ | Add-Content -LiteralPath $profileFile
+}
+$installer = Join-Path ([IO.Path]::GetTempPath()) ("codex-" + [guid]::NewGuid() + ".ps1")
+try {
+    Invoke-WebRequest -UseBasicParsing 'https://chatgpt.com/codex/install.ps1' -OutFile $installer
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
+    if ($LASTEXITCODE -ne 0) { throw "installer exit $LASTEXITCODE" }
+} catch { $failures.Add("Codex CLI: $_") }
+finally { Remove-Item -LiteralPath $installer -ErrorAction SilentlyContinue }
+Install-App 'Anthropic.ClaudeCode'
+if ($Desktop) {
+    foreach ($id in 'Obsidian.Obsidian','T3Tools.T3Code','ZedIndustries.Zed','Bruno.Bruno',
+        'Zulip.Zulip','Microsoft.VisualStudioCode','JetBrains.Toolbox') { Install-App $id }
+    Install-App '9NT1R1C2HH7J' 'msstore' # ChatGPT
+    Install-App '9NRX63209R7B' 'msstore' # Outlook
+    Write-Output 'Manual install: magpie for Windows from https://github.com/yetone/magpie-releases/releases'
+}
+if ($failures.Count) { throw ("Retry or install manually: " + ($failures -join ', ')) }
+Write-Output 'Open a new PowerShell session to load the prompt and SDKs.'
