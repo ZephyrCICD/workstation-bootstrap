@@ -49,6 +49,7 @@ if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI
 if [[ $sdk_only == no ]]; then
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
   [[ $platform != Darwin ]] || echo 'macOS: Mole.app, OrbStack, Xcode.'
+  if [[ $platform == Linux ]] && command -v apt-get >/dev/null; then echo 'APT: refresh package index and install missing base packages, including openssh-server.'; fi
 fi
 if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: ClashMac.'; fi
 if [[ $desktop == yes ]]; then echo 'Personal: Obsidian, VS Code, Toolbox, Claude Desktop, Antigravity Desktop, T3 Code, Zulip, Bruno, Zed, Tailscale and platform-specific apps.'; fi
@@ -89,24 +90,18 @@ if [[ $platform == Darwin ]]; then
   done
 else
   if command -v apt-get >/dev/null; then
+    sudo apt-get update
     missing=()
-    for dep in curl ca-certificates git zsh unzip tar xz-utils build-essential procps file; do
+    for dep in openssh-server curl ca-certificates git zsh unzip tar xz-utils build-essential procps file; do
       [[ $(dpkg-query -W -f='${db:Status-Status}' "$dep" 2>/dev/null) == installed ]] || missing+=("$dep")
     done
-    if (( ${#missing[@]} )); then sudo apt-get update && sudo apt-get install -y "${missing[@]}"; fi
+    if (( ${#missing[@]} )); then sudo apt-get install -y "${missing[@]}"; fi
   elif command -v dnf >/dev/null; then
     sudo dnf install -y curl git zsh unzip tar xz gcc gcc-c++ make file procps-ng
   elif command -v pacman >/dev/null; then
     sudo pacman -S --needed --noconfirm curl git zsh unzip tar xz base-devel
   else
     for cmd in curl git zsh unzip tar; do command -v "$cmd" || { echo "Install $cmd and retry"; exit 1; }; done
-  fi
-  if [[ $(uname -m) =~ ^(x86_64|aarch64|arm64)$ ]]; then
-    linux_brew=/home/linuxbrew/.linuxbrew/bin/brew
-    if ! command -v brew >/dev/null && [[ ! -x $linux_brew ]]; then
-      step Homebrew download_run https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash
-    fi
-    if [[ -x $linux_brew ]]; then eval "$("$linux_brew" shellenv)"; fi
   fi
   command -v mise >/dev/null || download_run https://mise.run /bin/sh
   mise use --global starship@latest zoxide@latest
@@ -139,7 +134,6 @@ append_block "$zd/.zshenv" <<'ZSH'
 typeset -U path
 path=("$HOME/.local/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
 [[ -x /opt/homebrew/bin/brew ]] && path+=(/opt/homebrew/bin)
-[[ -x /home/linuxbrew/.linuxbrew/bin/brew ]] && path+=(/home/linuxbrew/.linuxbrew/bin)
 export PATH
 ZSH
 append_block "$zd/.zshrc" <<'ZSH'
@@ -160,7 +154,6 @@ ZSH
 if [[ $platform == Linux ]]; then
   append_block "$HOME/.bashrc" <<'BASHRC'
 export PATH="$HOME/.local/bin:${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims:$PATH"
-[[ ! -x /home/linuxbrew/.linuxbrew/bin/brew ]] || export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
 command -v mise >/dev/null && eval "$(mise activate bash)"
 command -v starship >/dev/null && eval "$(starship init bash)"
 BASHRC

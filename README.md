@@ -40,7 +40,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-
 | --- | --- | --- |
 | 共用 | Git、mise、JDK 8 / 17 / 25（默认 17）、Maven 3.6.3、Node 24、Python 3.14、Go、Codex CLI、Claude Code、Antigravity CLI、Starship、zoxide | VS Code、JetBrains Toolbox、Claude Desktop、Obsidian、T3 Code、Zulip、Bruno、Zed、Tailscale、Antigravity Desktop（按平台可用性安装） |
 | macOS | Homebrew、Oh My Zsh、Mole.app、magpie、Sublime Text、Chrome、Ghostty、OrbStack、Xcode（通过 mas，可能需要先登录 Mac App Store） | ClashMac、AlDente、HapiGo、Outlook、ChatGPT、Apple Silicon 版 n2n；Hillstone Secure Connect 按网关要求手动选择 |
-| Linux | 发行版基础包、Homebrew（x86_64/ARM64）、Oh My Zsh、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
+| Linux | 发行版基础包（APT 系统先运行 `apt-get update`，再补装 `openssh-server` 等缺失包）、Oh My Zsh、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
 | Windows | WSL、WinGet、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Clash Verge Rev、Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
 
 Apple Silicon 的 n2n 使用 fork 已发布的安装器，安装 edge、supernode 以及需要的 TAP/TUN 驱动。若 macOS 提示审批系统扩展，请完成系统设置中的授权并按提示重启。个人网络参数与 SSH 身份通过自己的私有介质恢复。[n2n 发布包](https://github.com/ZephyrCICD/n2n/releases/tag/v3.0.0-m1.5)
