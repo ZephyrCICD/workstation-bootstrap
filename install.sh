@@ -34,6 +34,10 @@ case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
 echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14."
 if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).'; fi
+if [[ $platform == Darwin && $sdk_only == no ]]; then
+  echo 'Mole CLI (mo).'
+  if [[ $desktop == yes ]]; then echo 'Mole for Mac (Mole.app).'; fi
+fi
 if [[ $desktop == yes ]]; then echo 'Install desktop applications including Antigravity Desktop and Claude Desktop.'; fi
 [[ $plan == no ]] || exit 0
 
@@ -67,6 +71,7 @@ if [[ $platform == Darwin ]]; then
   if [[ ! -x $brew_path ]]; then download_run https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash; fi
   eval "$("$brew_path" shellenv)"
   brew install git mise starship zoxide
+  step 'Mole CLI' brew install --formula mole
 else
   if command -v apt-get >/dev/null; then
     sudo apt-get update
@@ -130,7 +135,7 @@ step 'Codex CLI' install_cli codex https://chatgpt.com/codex/install.sh /bin/sh
 step 'Claude Code' install_cli claude https://claude.ai/install.sh /bin/bash
 step 'Antigravity CLI' install_cli agy https://antigravity.google/cli/install.sh /bin/bash
 if [[ $desktop == yes && $platform == Darwin ]]; then
-  for app in antigravity claude ghostty obsidian t3-code zed magpie aldente bruno zulip microsoft-outlook chatgpt orbstack visual-studio-code jetbrains-toolbox; do
+  for app in mole-app antigravity claude ghostty obsidian t3-code zed magpie aldente bruno zulip microsoft-outlook chatgpt orbstack visual-studio-code jetbrains-toolbox; do
     step "$app" brew install --cask "$app"
   done
 elif [[ $desktop == yes ]]; then
