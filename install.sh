@@ -45,7 +45,7 @@ platform=$(uname -s)
 case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit 2 ;; esac
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
 echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go."
-if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).'; fi
+if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'; fi
 if [[ $sdk_only == no ]]; then
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
   [[ $platform != Darwin ]] || echo 'macOS: Mole.app, OrbStack, Xcode.'
@@ -85,7 +85,7 @@ if [[ $platform == Darwin ]]; then
   [[ $(uname -m) == arm64 ]] || brew_path=/usr/local/bin/brew
   if [[ ! -x $brew_path ]]; then download_run https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash; fi
   eval "$("$brew_path" shellenv)"
-  for formula in git mise starship zoxide; do
+  for formula in git mise starship; do
     [[ -n $(brew list --versions --formula "$formula" 2>/dev/null) ]] || brew install --formula "$formula"
   done
 else
@@ -104,7 +104,7 @@ else
     for cmd in curl git zsh unzip tar; do command -v "$cmd" || { echo "Install $cmd and retry"; exit 1; }; done
   fi
   command -v mise >/dev/null || download_run https://mise.run /bin/sh
-  mise use --global starship@latest zoxide@latest
+  mise use --global starship@latest
 fi
 step SDKs install_sdks
 
@@ -145,7 +145,6 @@ if [[ -r "$ZSH/oh-my-zsh.sh" && -z ${ZSH_CACHE_DIR:-} ]]; then
   source "$ZSH/oh-my-zsh.sh"
 fi
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
-(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
 (( $+commands[starship] )) && eval "$(starship init zsh)"
 if [[ -r "$ZSH/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && (( ! $+functions[_zsh_highlight] )); then
   source "$ZSH/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
