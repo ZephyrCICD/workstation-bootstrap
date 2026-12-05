@@ -2,7 +2,7 @@
 param([switch]$Plan, [switch]$Desktop, [switch]$SdkOnly)
 $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
-Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.9.12; Node 24; Python 3.14.'
+Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14.'
 if (!$SdkOnly) { Write-Output 'Git, Starship, zoxide, Codex CLI, Claude Code.' }
 if ($Desktop) { Write-Output 'Install available desktop applications via WinGet and Microsoft Store.' }
 if ($Plan) { return }
@@ -15,7 +15,7 @@ function Install-Sdks {
     Push-Location $env:USERPROFILE
     try {
         Invoke-Mise install java@zulu-8 java@temurin-25
-        Invoke-Mise use --global java@temurin-17 maven@3.9.12 node@24 python@3.14
+        Invoke-Mise use --global java@temurin-17 maven@3.6.3 node@24 python@3.14
         Invoke-Mise reshim
         foreach ($jdk in 'zulu-8', 'temurin-17', 'temurin-25') {
             Invoke-Mise exec "java@$jdk" -- javac -version

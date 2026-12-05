@@ -23,7 +23,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Desktop
 | 工具 | 默认配置 |
 | --- | --- |
 | JDK | Zulu 8、Temurin 17、Temurin 25，全局使用 17 |
-| Maven | 3.9.12 |
+| Maven | 3.6.3 |
 | Node | 24 系列 |
 | Python | 3.14 系列 |
 | Shell | macOS 和 Linux 配置 Oh My Zsh、Git 插件、自动建议、语法高亮、zoxide 和 Starship。Linux 同时配置 Bash。Windows 配置执行脚本所用 PowerShell 的用户配置文件。 |

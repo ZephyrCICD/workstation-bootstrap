@@ -6,7 +6,7 @@ install_sdks() (
   # Resolve the global selection outside any checkout with a project override.
   cd "$HOME" || return 1
   mise install java@zulu-8 java@temurin-25 || return 1
-  mise use --global java@temurin-17 maven@3.9.12 node@24 python@3.14 || return 1
+  mise use --global java@temurin-17 maven@3.6.3 node@24 python@3.14 || return 1
   mise reshim || return 1
   local version
   for version in zulu-8 temurin-17 temurin-25; do
@@ -32,7 +32,7 @@ done
 platform=$(uname -s)
 case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit 2 ;; esac
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
-echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.9.12; Node 24; Python 3.14."
+echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14."
 if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI, Claude Code.'; fi
 if [[ $desktop == yes ]]; then echo 'Install available desktop applications for this platform.'; fi
 [[ $plan == no ]] || exit 0
