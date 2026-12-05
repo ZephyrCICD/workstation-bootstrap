@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go.'
-if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), Git, GitHub CLI (gh), Starship, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
+if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), 7-Zip, Git, GitHub CLI (gh), Starship, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
 if ($Desktop) { Write-Output 'Personal apps: Another Redis Desktop Manager, DBX, Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Clash Verge Rev, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
 if ($Plan) { return }
 
@@ -100,7 +100,7 @@ function Refresh-Path {
                 [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
 }
 if (!(Get-Command winget -ErrorAction SilentlyContinue)) { throw 'Install Microsoft App Installer (winget), then rerun.' }
-foreach ($id in 'Git.Git', 'GitHub.cli', 'jdx.mise', 'Starship.Starship') { Install-App $id }
+foreach ($id in '7zip.7zip', 'Git.Git', 'GitHub.cli', 'jdx.mise', 'Starship.Starship') { Install-App $id }
 Refresh-Path
 try { Install-Sdks } catch { $failures.Add($_.Exception.Message) }
 
