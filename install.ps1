@@ -3,7 +3,7 @@ param([switch]$Plan, [switch]$Desktop, [switch]$SdkOnly)
 $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14.'
-if (!$SdkOnly) { Write-Output 'Git, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).' }
+if (!$SdkOnly) { Write-Output 'WSL (Ubuntu on a fresh install), Git, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).' }
 if ($Desktop) { Write-Output 'Install desktop applications including Antigravity Desktop and Claude Desktop.' }
 if ($Plan) { return }
 
@@ -29,6 +29,40 @@ function Install-Sdks {
 }
 if ($SdkOnly) { Install-Sdks; return }
 $failures = [Collections.Generic.List[string]]::new()
+function Install-Wsl {
+    $wsl = Join-Path $env:SystemRoot 'System32\wsl.exe'
+    if ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) {
+        $wsl = Join-Path $env:SystemRoot 'Sysnative\wsl.exe'
+    }
+    if (!(Test-Path -LiteralPath $wsl)) { throw 'Update Windows to a version supporting wsl --install and rerun.' }
+
+    # Close stdin during the status probe on machines with the inbox launcher.
+    @() | & $wsl --status *> $null
+    if ($LASTEXITCODE -ne 0) {
+        # Elevate only machine setup. Register Ubuntu below under the invoking user.
+        $setup = Start-Process -FilePath $wsl -ArgumentList '--install','--no-distribution' -Verb RunAs -Wait -PassThru
+        if ($setup.ExitCode -notin 0, 3010) { throw "WSL setup failed ($($setup.ExitCode))." }
+        if ($setup.ExitCode -eq 3010) {
+            Write-Warning 'Restart Windows and rerun this script to finish WSL setup.'
+            return
+        }
+    }
+
+    $existing = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' -ErrorAction SilentlyContinue |
+        Where-Object { $_.GetValue('DistributionName') }
+    if ($existing) { Write-Output 'WSL already has a registered distribution.'; return }
+
+    & $wsl --install -d Ubuntu --no-launch
+    if ($LASTEXITCODE -eq 3010) {
+        Write-Warning 'Restart Windows and rerun this script to finish Ubuntu setup.'
+    } elseif ($LASTEXITCODE -ne 0) {
+        throw "Ubuntu installation failed ($LASTEXITCODE). If Windows requested a restart, restart and rerun."
+    } else {
+        Write-Output 'Open Ubuntu with wsl -d Ubuntu to complete first-time user setup.'
+    }
+}
+try { Install-Wsl } catch { $failures.Add("WSL: $_") }
+
 function Install-App([string]$Id, [string]$Source = 'winget') {
     & winget install --exact --id $Id --source $Source --accept-package-agreements --accept-source-agreements
     # APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE also means already current.

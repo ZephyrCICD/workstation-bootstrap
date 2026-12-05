@@ -18,6 +18,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Desktop
 
 去掉 `--desktop` 或 `-Desktop` 可只装开发环境。用 `--plan` 或 `-Plan` 查看计划。已有 mise 时，`--sdk-only` 或 `-SdkOnly` 只安装并验证 SDK。Unix 软件包管理器可能会提示输入管理员密码，Windows 商店软件可能要求登录。
 
+Windows 默认安装 WSL。首次启用系统组件时，请接受 Windows 的管理员授权提示。如果提示需要重启，请重启后重新执行脚本。当前用户已有 Linux 发行版时会沿用它，新设备默认安装 Ubuntu。运行 `wsl -l -v` 查看状态，首次运行 `wsl -d Ubuntu` 时完成 Linux 用户初始化。[Microsoft WSL 安装说明](https://learn.microsoft.com/windows/wsl/install)
+
 ## SDK 与主题
 
 | 工具 | 默认配置 |
