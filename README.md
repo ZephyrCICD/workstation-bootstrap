@@ -4,6 +4,8 @@
 
 ## macOS / Linux
 
+首次在 Mac 上运行时，若系统弹出命令行开发工具安装窗口，点击“安装”。完成后回到终端按回车继续，或重新运行同一命令。
+
 仅安装基础环境：
 
 ```bash
@@ -39,7 +41,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-
 | 平台 | 基础环境 | 个人入口额外安装 |
 | --- | --- | --- |
 | 共用 | Git、mise、JDK 8 / 17 / 25（默认 17）、Maven 3.6.3、Node 24、Python 3.14、Go、Codex CLI、Claude Code、Antigravity CLI、Starship | VS Code、JetBrains Toolbox、Claude Desktop、Obsidian、T3 Code、Zulip、Bruno、Zed、Tailscale、Antigravity Desktop（按平台可用性安装） |
-| macOS | Homebrew、Oh My Zsh、Mole.app、magpie、Sublime Text、Chrome、Ghostty、OrbStack、Xcode（通过 mas，可能需要先登录 Mac App Store） | ClashMac、AlDente、HapiGo、Outlook、ChatGPT、Apple Silicon 版 n2n；Hillstone Secure Connect 按网关要求手动选择 |
+| macOS | Homebrew、Oh My Zsh、Mole.app、magpie、Sublime Text、Chrome、Ghostty、OrbStack、Apple Command Line Tools（含 Clang 和 macOS SDK） | ClashMac、AlDente、HapiGo、Outlook、ChatGPT、Apple Silicon 版 n2n；Hillstone Secure Connect 按网关要求手动选择 |
 | Linux | 发行版基础包（APT 系统先运行 `apt-get update`，再补装 `openssh-server` 等缺失包）、Bash、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
 | Windows | WSL、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Clash Verge Rev、Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
 

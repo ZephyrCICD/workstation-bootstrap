@@ -48,7 +48,7 @@ echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14
 if [[ $sdk_only == no ]]; then
   echo 'Git, Starship, Codex CLI, Claude Code, Antigravity CLI (agy).'
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
-  if [[ $platform == Darwin ]]; then echo 'macOS: Oh My Zsh, Mole.app, OrbStack, Xcode.'; else echo 'Linux: Bash.'; fi
+  if [[ $platform == Darwin ]]; then echo 'macOS: Oh My Zsh, Mole.app, OrbStack, Apple Command Line Tools.'; else echo 'Linux: Bash.'; fi
   if [[ $platform == Linux ]] && command -v apt-get >/dev/null; then echo 'APT: refresh package index and install missing base packages, including openssh-server.'; fi
 fi
 if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: ClashMac.'; fi
@@ -81,6 +81,20 @@ install_cli() {
 }
 
 if [[ $platform == Darwin ]]; then
+  developer_tools_ready() {
+    xcode-select -p >/dev/null 2>&1 &&
+      xcrun --sdk macosx --find clang >/dev/null 2>&1 &&
+      xcrun --sdk macosx --show-sdk-path >/dev/null 2>&1
+  }
+  if ! developer_tools_ready; then
+    xcode-select --install || true
+    echo 'Finish installing Apple Command Line Tools in the macOS dialog.'
+    if [[ -t 0 ]]; then read -r -p 'Press Enter after installation to continue. ' || true; fi
+    if ! developer_tools_ready; then
+      echo 'Developer tools are not ready. Complete installation and rerun the same command.' >&2
+      exit 1
+    fi
+  fi
   brew_path=/opt/homebrew/bin/brew
   [[ $(uname -m) == arm64 ]] || brew_path=/usr/local/bin/brew
   if [[ ! -x $brew_path ]]; then download_run https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash; fi
@@ -190,13 +204,6 @@ if [[ $platform == Darwin ]]; then
            'tailscale-app|Tailscale' 'hapigo|HapiGo')
   fi
   for app in "${apps[@]}"; do step "${app%%|*}" cask "${app%%|*}" "${app#*|}"; done
-  if ! has_app Xcode; then
-    install_xcode() {
-      command -v mas >/dev/null || brew install mas || return 1
-      mas install 497799835 && has_app Xcode
-    }
-    step 'Xcode (Mac App Store, sign in and retry if prompted)' install_xcode
-  fi
   if [[ $desktop == yes ]]; then
     install_clashmac() (
       has_app ClashMac && return 0
