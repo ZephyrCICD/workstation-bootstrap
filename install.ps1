@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go.'
 if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), Git, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
-if ($Desktop) { Write-Output 'Personal apps: Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
+if ($Desktop) { Write-Output 'Personal apps: Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Clash Verge Rev, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
 if ($Plan) { return }
 
 function Invoke-Mise {
@@ -155,7 +155,7 @@ function Install-Magpie {
 try { Install-Magpie } catch { $failures.Add("magpie: $_") }
 if ($Desktop) {
     foreach ($id in 'Google.Antigravity','Anthropic.Claude','Obsidian.Obsidian','T3Tools.T3Code','ZedIndustries.Zed','Bruno.Bruno',
-        'Zulip.Zulip','Tailscale.Tailscale','Microsoft.VisualStudioCode','JetBrains.Toolbox') { Install-App $id }
+        'Zulip.Zulip','ClashVergeRev.ClashVergeRev','Tailscale.Tailscale','Microsoft.VisualStudioCode','JetBrains.Toolbox') { Install-App $id }
     Install-App '9NT1R1C2HH7J' 'msstore' # ChatGPT
     Install-App '9NRX63209R7B' 'msstore' # Outlook
     Write-Output 'Manual if needed: select the Hillstone Secure Connect client supplied for your VPN gateway.'

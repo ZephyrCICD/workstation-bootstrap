@@ -50,6 +50,7 @@ if [[ $sdk_only == no ]]; then
   echo 'Base apps: magpie, Sublime Text, Chrome, Ghostty.'
   [[ $platform != Darwin ]] || echo 'macOS: Mole.app, OrbStack, Xcode.'
 fi
+if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: ClashMac.'; fi
 if [[ $desktop == yes ]]; then echo 'Personal: Obsidian, VS Code, Toolbox, Claude Desktop, Antigravity Desktop, T3 Code, Zulip, Bruno, Zed, Tailscale and platform-specific apps.'; fi
 [[ $plan == no ]] || exit 0
 
@@ -204,6 +205,24 @@ if [[ $platform == Darwin ]]; then
     step 'Xcode (Mac App Store, sign in and retry if prompted)' install_xcode
   fi
   if [[ $desktop == yes ]]; then
+    install_clashmac() (
+      has_app ClashMac && return 0
+      local version=27.1.9 digest=32479cca305b0e1477450b02233d18e75c162a9b98e8ea0a1077329d64dc07d7
+      local root=/Applications stage bundle target
+      [[ -w $root || -e "$root/ClashMac.app" ]] || root="$HOME/Applications"
+      mkdir -p "$root" || return 1
+      target="$root/ClashMac.app"
+      stage=$(mktemp -d "$root/.clashmac.XXXXXX") || return 1
+      trap 'rm -rf "$stage"' EXIT
+      curl --proto '=https' -fsSL --retry 3 "https://github.com/666OS/ClashMac/releases/download/$version/ClashMac-$version.zip" -o "$work/ClashMac.zip" &&
+        (cd "$work" && printf '%s  ClashMac.zip\n' "$digest" | shasum -a 256 -c -) &&
+        ditto -x -k "$work/ClashMac.zip" "$stage" || return 1
+      bundle="$stage/ClashMac.app"
+      [[ -x "$bundle/Contents/MacOS/ClashMac" ]] || return 1
+      if [[ -e $target ]]; then mv "$target" "$root/ClashMac.incomplete.${stage##*.}" || return 1; fi
+      mv "$bundle" "$target" && has_app ClashMac
+    )
+    step 'ClashMac' install_clashmac
     has_app 'Hillstone Secure Connect' || manual+=('Hillstone Secure Connect: select the client for your VPN gateway.')
     if [[ $(uname -m) == arm64 ]]; then
       if [[ ! -x /usr/local/sbin/edge || ! -x /usr/local/sbin/supernode ||
