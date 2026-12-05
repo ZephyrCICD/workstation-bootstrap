@@ -34,10 +34,7 @@ case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
 echo "$platform: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14."
 if [[ $sdk_only == no ]]; then echo 'Git, Oh My Zsh, Starship, zoxide, Codex CLI, Claude Code, Antigravity CLI (agy).'; fi
-if [[ $platform == Darwin && $sdk_only == no ]]; then
-  echo 'Mole CLI (mo).'
-  if [[ $desktop == yes ]]; then echo 'Mole for Mac (Mole.app).'; fi
-fi
+if [[ $platform == Darwin && $desktop == yes ]]; then echo 'Mole for Mac (Mole.app).'; fi
 if [[ $desktop == yes ]]; then echo 'Install desktop applications including Antigravity Desktop and Claude Desktop.'; fi
 [[ $plan == no ]] || exit 0
 
@@ -71,7 +68,6 @@ if [[ $platform == Darwin ]]; then
   if [[ ! -x $brew_path ]]; then download_run https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh /bin/bash; fi
   eval "$("$brew_path" shellenv)"
   brew install git mise starship zoxide
-  step 'Mole CLI' brew install --formula mole
 else
   if command -v apt-get >/dev/null; then
     sudo apt-get update

@@ -46,7 +46,7 @@ GUI 插件可在项目目录运行 `mise which node` 来获取可填写的完整
 
 | 平台 | 桌面选项 |
 | --- | --- |
-| macOS | 基础安装包含 Mole CLI（`mo`），桌面选项另装 Mole.app。Homebrew 安装 Antigravity Desktop、Claude Desktop、Ghostty、Obsidian、T3 Code、Zed、magpie、AlDente、Bruno、Zulip、Outlook、ChatGPT、OrbStack、VS Code 和 JetBrains Toolbox。 |
+| macOS | Homebrew 安装 Mole.app、 Antigravity Desktop、Claude Desktop、Ghostty、Obsidian、T3 Code、Zed、magpie、AlDente、Bruno、Zulip、Outlook、ChatGPT、OrbStack、VS Code 和 JetBrains Toolbox。 |
 | Linux | Antigravity Desktop 使用 Google 的 x64/ARM64 压缩包安装到用户目录，并添加应用菜单入口。Claude Desktop 使用 Anthropic 的 APT 源，支持 Ubuntu 22.04+、Debian 12+ 的 amd64/arm64。Flatpak 安装 Obsidian、Zed、Bruno、Zulip、VS Code、JetBrains Toolbox。在 x86_64 和 arm64 上通过上游 release 安装 T3 Code AppImage 和 magpie，到 ~/.local/bin。Ghostty 按发行版安装。 |
 | Windows | WinGet 安装 Antigravity Desktop、Claude Desktop、Obsidian、T3 Code、Zed、Bruno、Zulip、VS Code 和 JetBrains Toolbox。通过 Microsoft Store 安装 ChatGPT 和 Outlook。脚本末尾提供 magpie 下载入口。 |
 
