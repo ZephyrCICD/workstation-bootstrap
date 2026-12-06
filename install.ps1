@@ -56,13 +56,56 @@ function Install-Sdks {
         Invoke-Mise exec '--' cmd /d /c mvn -v
         Invoke-Mise exec '--' node --version
         Invoke-Mise exec '--' python --version
+        $python = Invoke-Mise which python
+        Register-MisePython $python
         Invoke-Mise exec '--' go version
     } finally { Pop-Location }
 }
+function Register-MisePython([string]$Python) {
+    # PEP 514 consumers can discover the interpreter without loading a shell profile.
+    @'
+import os
+import struct
+import sys
+import winreg
+
+tag = f"{sys.version_info.major}.{sys.version_info.minor}"
+version = sys.version.split()[0]
+path = rf"Software\Python\mise\{version}"
+with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as key:
+    for name, value in {
+        "DisplayName": f"Python {version} (mise)",
+        "Version": version,
+        "SysVersion": tag,
+        "SysArchitecture": f"{struct.calcsize('P') * 8}bit",
+    }.items():
+        winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+    with winreg.CreateKey(key, "InstallPath") as install:
+        winreg.SetValueEx(install, "", 0, winreg.REG_SZ, sys.base_prefix)
+        winreg.SetValueEx(install, "ExecutablePath", 0, winreg.REG_SZ, sys.executable)
+        pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+        if os.path.isfile(pythonw):
+            winreg.SetValueEx(install, "WindowedExecutablePath", 0, winreg.REG_SZ, pythonw)
+'@ | & $Python -I -
+    if ($LASTEXITCODE -ne 0) { throw "Python IDE registration failed ($LASTEXITCODE)" }
+    $originalPath = $env:Path
+    try {
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                    [Environment]::GetEnvironmentVariable('Path', 'User')
+        foreach ($name in 'python.exe', 'python3.exe') {
+            $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($command -and $command.Source -ieq (Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\$name")) {
+                Write-Warning "WindowsApps takes precedence for $name. In Settings > Apps > Advanced app settings > App execution aliases, turn off the App Installer alias for $name."
+            }
+        }
+    } finally { $env:Path = $originalPath }
+}
 $dataDir = if ($env:MISE_DATA_DIR) { $env:MISE_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'mise' }
-$shims = Join-Path $dataDir 'shims'
+$shims = if ($env:MISE_SHIMS_DIR) { $env:MISE_SHIMS_DIR } else { Join-Path $dataDir 'shims' }
 $userPath = [Environment]::GetEnvironmentVariable('Path','User')
-if ($shims -notin ($userPath -split ';')) { [Environment]::SetEnvironmentVariable('Path', "$shims;$userPath", 'User') }
+$rest = @($userPath -split ';' | Where-Object { $_ -and $_.Trim().Trim('"').TrimEnd('\') -ne $shims.TrimEnd('\') })
+$newPath = (@($shims) + $rest) -join ';'
+if ($newPath -ne $userPath) { [Environment]::SetEnvironmentVariable('Path', $newPath, 'User') }
 if ($SdkOnly) { Install-Sdks; return }
 $failures = [Collections.Generic.List[string]]::new()
 function Install-Wsl {
