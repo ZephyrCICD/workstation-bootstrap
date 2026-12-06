@@ -42,7 +42,7 @@ Windows 两个入口均可指定目录，例如在下载脚本后运行：
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -AppRoot 'D:\App' -SdkRoot 'D:\SDK'
 ```
 
-`-SdkRoot` 设置当前用户的 mise 数据目录（含各版本 SDK 和 shims），新开的终端和 IDE 会继承。已有 mise 工具保存在原目录，换目录后按需重新安装。`-AppRoot` 为 WinGet 安装器请求独立子目录，magpie 和新装的 WSL 发行版也使用该目录。已有应用和发行版保留原位置。安装器对目录参数的支持各异，Microsoft Store、系统组件和独立 Codex 安装器使用各自的默认位置，临时缓存也可能使用系统盘。重跑请沿用相同参数。
+`-SdkRoot` 设置当前用户的 mise 数据目录（含各版本 SDK 和 shims），新开的终端和 IDE 会继承。已有 mise 工具保存在原目录，换目录后按需重新安装。`-AppRoot` 为 WinGet 安装器请求独立子目录，magpie 和新装的 WSL 发行版也使用该目录。已有应用和发行版保留原位置。安装器对目录参数的支持各异，Microsoft Store、系统组件和独立 Codex 安装器使用各自的默认位置，临时缓存也可能使用系统盘。重跑请沿用相同参数。若 PowerShell 的执行策略阻止加载 profile，且 `Get-Command python` 指向 WindowsApps，可直接运行 `mise exec -- python --version`，或在 IDE 中选择 `mise which python` 输出的解释器路径。
 
 ## 安装范围
 

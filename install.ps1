@@ -49,14 +49,14 @@ function Install-Sdks {
         Invoke-Mise use --global @tools
         Invoke-Mise reshim
         foreach ($jdk in 'zulu-8', 'temurin-17', 'temurin-25') {
-            Invoke-Mise exec "java@$jdk" -- javac -version
+            Invoke-Mise exec "java@$jdk" '--' javac -version
         }
-        $version = Invoke-Mise exec -- javac -version
+        $version = Invoke-Mise exec '--' javac -version
         if ("$version" -notmatch 'javac 17\.') { throw "Expected JDK 17, got $version" }
-        Invoke-Mise exec -- cmd /d /c mvn -v
-        Invoke-Mise exec -- node --version
-        Invoke-Mise exec -- python --version
-        Invoke-Mise exec -- go version
+        Invoke-Mise exec '--' cmd /d /c mvn -v
+        Invoke-Mise exec '--' node --version
+        Invoke-Mise exec '--' python --version
+        Invoke-Mise exec '--' go version
     } finally { Pop-Location }
 }
 $dataDir = if ($env:MISE_DATA_DIR) { $env:MISE_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'mise' }
