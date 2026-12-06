@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go.'
 if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), 7-Zip, Git, GitHub CLI (gh), Starship, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
+if (!$SdkOnly -and $WslVersion -eq 2) { Write-Output "Docker Engine and Compose in $WslDistro, with a Windows docker command." }
 if ($Desktop) { Write-Output 'Personal apps: Another Redis Desktop Manager, DBX, Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Clash Verge Rev, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
 if (!$SdkRoot) { $SdkRoot = [Environment]::GetEnvironmentVariable('MISE_DATA_DIR', 'User') }
 if (!$SdkRoot) { $SdkRoot = $env:MISE_DATA_DIR }
@@ -109,6 +110,121 @@ $newPath = (@($shims) + $rest) -join ';'
 if ($newPath -ne $userPath) { [Environment]::SetEnvironmentVariable('Path', $newPath, 'User') }
 if ($SdkOnly) { Install-Sdks; return }
 $failures = [Collections.Generic.List[string]]::new()
+function Install-WslDocker([string]$Wsl) {
+    if ($WslVersion -ne 2) { Write-Output 'Docker requires WSL 2. Skipping it for WSL 1.'; return }
+    $uidText = & $Wsl -d $WslDistro --exec id -u
+    if ($LASTEXITCODE -ne 0 -or "$uidText".Trim() -notmatch '^[0-9]+$') {
+        throw "Open wsl -d $WslDistro to finish Linux user setup, then rerun."
+    }
+    $guestScript = @'
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export DEBIAN_FRONTEND=noninteractive
+if [ ! -d /run/systemd/system ]; then
+    echo 'Enable systemd=true under [boot] in /etc/wsl.conf, restart the distro and rerun.' >&2
+    exit 1
+fi
+if ! command -v dockerd >/dev/null || ! /usr/bin/docker compose version >/dev/null 2>&1; then
+    . /etc/os-release
+    case "$ID" in ubuntu|debian) ;; *) echo "Install Docker Engine and the Compose plugin for $ID and rerun." >&2; exit 1 ;; esac
+    if [ -L /var/run/docker.sock ] && ! command -v dockerd >/dev/null; then
+        echo 'An external Docker socket is linked. Check Docker Desktop WSL integration before installing a local engine.' >&2
+        exit 1
+    fi
+    apt-get update
+    if dpkg-query -W -f='${Status}' docker-ce 2>/dev/null | grep -qx 'install ok installed'; then
+        apt-get install -y docker-ce-cli docker-compose-plugin </dev/null
+    else
+        compose=docker-compose-v2
+        if ! apt-cache show "$compose" >/dev/null 2>&1; then
+            candidate=$(apt-cache policy docker-compose | awk '/Candidate:/ {print $2}')
+            if ! dpkg --compare-versions "${candidate:-0}" ge 2; then
+                echo 'No Compose v2 package available. Install the Docker Engine and Compose plugin from docs.docker.com/engine/install, then rerun.' >&2
+                exit 1
+            fi
+            compose=docker-compose
+        fi
+        apt-get install -y docker.io "$compose" </dev/null
+    fi
+fi
+systemctl enable --now docker.service
+if [ "$uid" -ne 0 ]; then
+    account=$(id -nu "$uid")
+    if ! id -nG "$account" | tr ' ' '\n' | grep -qx docker; then
+        usermod -aG docker "$account"
+    fi
+fi
+'@
+    # Windows PowerShell 5.1 pipes text with CRLF. Transport the Linux script as UTF-8.
+    $payload = "uid=$("$uidText".Trim())`n" + $guestScript.Replace("`r`n", "`n") + "`n"
+    [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($payload)) |
+        & $Wsl -d $WslDistro -u root --exec bash -o pipefail -c 'base64 -di | /bin/sh'
+    if ($LASTEXITCODE -ne 0) { throw "Docker setup failed in $WslDistro. Fix the reported issue and rerun." }
+    & $Wsl -d $WslDistro --exec /usr/bin/docker --host unix:///var/run/docker.sock info --format '{{.ServerVersion}}'
+    if ($LASTEXITCODE -ne 0) { throw "Docker is not accessible to the default Linux user. Reopen $WslDistro and rerun." }
+    & $Wsl -d $WslDistro --exec /usr/bin/docker compose version
+    if ($LASTEXITCODE -ne 0) { throw "Docker Compose verification failed in $WslDistro." }
+    Install-DockerLauncher
+}
+
+function Install-DockerLauncher {
+    $bin = Join-Path $env:LOCALAPPDATA 'workstation-bootstrap\bin'
+    $exe = Join-Path $bin 'docker.exe'
+    # Forward the native argument tail without a second shell parsing quotes or metacharacters.
+    $code = @"
+using System;
+using System.Diagnostics;
+using System.IO;
+class WslDocker {
+    static int Main() {
+        string line = Environment.CommandLine.TrimStart();
+        int i = 0;
+        bool quoted = false;
+        while (i < line.Length) {
+            char c = line[i];
+            if (c == '"') quoted = !quoted;
+            if (!quoted && Char.IsWhiteSpace(c)) break;
+            i++;
+        }
+        var wsl = Path.Combine(Environment.SystemDirectory, "wsl.exe");
+        var start = new ProcessStartInfo(wsl, "-d $WslDistro --exec /usr/bin/docker " + line.Substring(i));
+        start.UseShellExecute = false;
+        using (var child = Process.Start(start)) {
+            child.WaitForExit();
+            return child.ExitCode;
+        }
+    }
+}
+"@
+    [IO.Directory]::CreateDirectory($bin) | Out-Null
+    $source = Join-Path $bin 'WslDocker.cs'
+    if (!(Test-Path $exe) -or !(Test-Path $source) -or [IO.File]::ReadAllText($source) -cne $code) {
+        $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+        if (!(Test-Path $compiler)) { $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+        $temp = Join-Path $bin ([guid]::NewGuid().ToString())
+        try {
+            [IO.File]::WriteAllText("$temp.cs", $code)
+            & $compiler /nologo /target:exe /platform:anycpu "/out:$temp.exe" "$temp.cs"
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to build the Windows docker launcher.' }
+            Move-Item -Force "$temp.exe" $exe
+            Move-Item -Force "$temp.cs" $source
+        } finally { Remove-Item "$temp.cs","$temp.exe" -ErrorAction SilentlyContinue }
+    }
+    $old = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $new = (@($bin) + @($old -split ';' | Where-Object { $_ -and $_ -ne $bin })) -join ';'
+    if ($new -ne $old) { [Environment]::SetEnvironmentVariable('Path', $new, 'User') }
+    $env:Path = "$bin;$env:Path"
+    & $exe compose version
+    if ($LASTEXITCODE -ne 0) { throw 'Windows Docker launcher check failed.' }
+    $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    foreach ($dir in ($machinePath -split ';' | Where-Object { $_ })) {
+        if ([IO.File]::Exists([IO.Path]::Combine([Environment]::ExpandEnvironmentVariables($dir.Trim('"')), 'docker.exe'))) {
+            Write-Warning "A system docker.exe precedes the WSL launcher in new terminals. To select this engine, run $exe or adjust PATH priority."
+            break
+        }
+    }
+}
+
 function Install-Wsl {
     $wsl = Join-Path $env:SystemRoot 'System32\wsl.exe'
     if ([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess) {
@@ -137,6 +253,7 @@ function Install-Wsl {
             & $wsl --set-version $WslDistro $WslVersion
             if ($LASTEXITCODE -ne 0) { throw "WSL version conversion failed for $WslDistro." }
         }
+        Install-WslDocker $wsl
         return
     }
     $location = @()
@@ -151,7 +268,8 @@ function Install-Wsl {
     } elseif ($LASTEXITCODE -ne 0) {
         throw "Installation of $WslDistro failed ($LASTEXITCODE). Check wsl --list --online and any pending restart."
     } else {
-        Write-Output "Open wsl -d $WslDistro to complete first-time user setup."
+        Write-Output "Open wsl -d $WslDistro to complete first-time user setup. If you create the Linux user later, rerun this installer to grant Docker access."
+        Install-WslDocker $wsl
     }
 }
 try { Install-Wsl } catch { $failures.Add("WSL: $_") }

@@ -40,6 +40,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-
 
 脚本设置新发行版默认 WSL 版本，检查目标发行版是否已注册。已安装但版本不同的目标会执行转换。首次启用系统功能可能要求管理员授权和重启，重启后用相同参数重跑。用 `wsl -l -v` 核对，首次运行 `wsl -d Ubuntu-24.04`（或指定的名称）完成用户初始化。
 
+WSL 2 模式会在选定发行版内安装 Docker Engine 和 Compose v2，默认 Ubuntu 24.04 使用发行版的 APT 包。Docker 随该发行版的 systemd 启动。脚本会把默认 Linux 用户加入 `docker` 组，该组在发行版内拥有相当于 root 的权限。如果首次启动时还没创建 Linux 用户，完成用户设置后再运行一次脚本。WSL 1 和仅 SDK 模式会跳过 Docker。
+
+重新打开 PowerShell，可以直接运行 `docker version`、`docker compose version`，也可以在含 Compose 文件的项目目录运行 `docker compose up -d`。Windows 入口会调用所选 WSL 发行版的 Docker CLI，与 Ubuntu 共用镜像、容器和卷。显式指定挂载源等绝对路径时用 WSL 写法，如 `/mnt/d/projects`。已有系统级 Docker CLI 优先时，脚本会提示 WSL 入口的完整路径。
+
 Windows 新机默认使用 `%USERPROFILE%\sdk`，已有的用户级 `MISE_DATA_DIR` 会继续生效。两个入口均可指定目录，例如在下载脚本后运行：
 
 ```powershell
@@ -55,7 +59,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -AppRoot 'D:\App' 
 | 共用 | Git、GitHub CLI（`gh`）、mise、JDK 8 / 17 / 25（默认 17）、Maven 3.6.3、Node 24、Python 3.14、Go、Codex CLI、Claude Code、Antigravity CLI、Starship | Another Redis Desktop Manager、DBX、VS Code、JetBrains Toolbox、Claude Desktop、Obsidian、T3 Code、Zulip、Bruno、Zed、Tailscale、Antigravity Desktop（按平台可用性安装） |
 | macOS | PlistEdit Pro、Homebrew、Oh My Zsh、Mole.app、magpie、Sublime Text、Chrome、Ghostty、OrbStack、Apple Command Line Tools（含 Clang 和 macOS SDK） | 微信输入法、Mos、ClashMac、AlDente、HapiGo、Outlook、ChatGPT、Apple Silicon 版 n2n；Hillstone Secure Connect 按网关要求手动选择 |
 | Linux | 发行版基础包（APT 系统先运行 `apt-get update`，再补装 `openssh-server` 等缺失包）、Bash、Sublime Text、magpie（x64/ARM64）、Chrome（x64）、Ghostty（有对应系统包时安装，否则提示） | Claude Desktop 支持 Ubuntu 22.04+ / Debian 12+ 的 amd64 或 arm64。T3 Code 使用 AppImage，Hillstone 按网关选择客户端 |
-| Windows | 7-Zip、WSL、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Clash Verge Rev、Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
+| Windows | 7-Zip、WSL 2 内的 Docker Engine 和 Compose、magpie（x64/ARM64）、Chrome、Sublime Text、PowerShell 主题 | Clash Verge Rev、Outlook、ChatGPT；Hillstone 使用组织提供的客户端 |
 
 Apple Silicon 的 n2n 使用 fork 已发布的安装器，安装 edge、supernode 以及需要的 TAP/TUN 驱动。若 macOS 提示审批系统扩展，请完成系统设置中的授权并按提示重启。个人网络参数与 SSH 身份通过自己的私有介质恢复。[n2n 发布包](https://github.com/ZephyrCICD/n2n/releases/tag/v3.0.0-m1.5)
 
