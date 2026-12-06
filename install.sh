@@ -33,14 +33,27 @@ install_sdks() (
 plan=no
 desktop=no
 sdk_only=no
-for arg in "$@"; do
-  case "$arg" in
+sdk_file="$HOME/.config/workstation-bootstrap/sdk-root"
+sdk_root=${MISE_DATA_DIR:-$HOME/sdk}
+if [[ -f $sdk_file ]]; then IFS= read -r sdk_root < "$sdk_file"; fi
+while (( $# )); do
+  case "$1" in
     --plan) plan=yes ;;
     --personal|--desktop) desktop=yes ;;
     --sdk-only) sdk_only=yes ;;
-    *) echo "Usage: bash install.sh [--plan] [--personal | --sdk-only]" >&2; exit 2 ;;
+    --sdk-root) [[ $# -ge 2 ]] || { echo 'Missing --sdk-root directory.' >&2; exit 2; }
+      sdk_root=$2
+      shift ;;
+    *) echo "Usage: bash install.sh [--plan] [--personal | --sdk-only] [--sdk-root DIR]" >&2; exit 2 ;;
   esac
+  shift
 done
+case "$sdk_root" in
+  '~/'*) sdk_root="$HOME/${sdk_root#??}" ;;
+esac
+if [[ $sdk_root != /* || $sdk_root == *$'\n'* ]]; then echo 'Use an absolute SDK directory.' >&2; exit 2; fi
+export MISE_DATA_DIR="$sdk_root"
+echo "mise SDK directory: $MISE_DATA_DIR"
 platform=$(uname -s)
 case "$platform" in Darwin|Linux) ;; *) echo "Use install.ps1 on Windows."; exit 2 ;; esac
 if [[ $sdk_only == yes && $desktop == yes ]]; then echo 'Choose one mode.'; exit 2; fi
@@ -55,11 +68,34 @@ if [[ $desktop == yes && $platform == Darwin ]]; then echo 'macOS personal: Mos,
 if [[ $desktop == yes ]]; then echo 'Personal: Another Redis Desktop Manager, DBX, Obsidian, VS Code, Toolbox, Claude Desktop, Antigravity Desktop, T3 Code, Zulip, Bruno, Zed, Tailscale and platform-specific apps.'; fi
 [[ $plan == no ]] || exit 0
 
-if [[ $sdk_only == yes ]]; then install_sdks; exit; fi
 if [[ $EUID == 0 ]]; then echo 'Run as the intended desktop user.' >&2; exit 1; fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+mkdir -p "${sdk_file%/*}" "$sdk_root"
+saved_root=$sdk_root
+if [[ $sdk_root == "$HOME/"* ]]; then saved_root="~/${sdk_root#"$HOME/"}"; fi
+sdk_tmp=$(mktemp "$sdk_file.XXXXXX")
+printf '%s\n' "$saved_root" > "$sdk_tmp"
+mv -f "$sdk_tmp" "$sdk_file"
+
+# Read the directory as data so custom paths can contain shell metacharacters.
+rc="$HOME/.bashrc"
+if [[ $platform == Darwin ]]; then rc="${ZDOTDIR:-$HOME}/.zshenv"; fi
+mkdir -p "${rc%/*}"
+if ! grep -Fxq '# workstation-bootstrap SDK directory' "$rc" 2>/dev/null; then
+  cat >> "$rc" <<'SDKENV'
+
+# workstation-bootstrap SDK directory
+if IFS= read -r _ws_sdk < "$HOME/.config/workstation-bootstrap/sdk-root"; then
+  case "$_ws_sdk" in '~/'*) _ws_sdk="$HOME/${_ws_sdk#??}" ;; esac
+  export MISE_DATA_DIR="$_ws_sdk"
+  export PATH="${MISE_SHIMS_DIR:-$MISE_DATA_DIR/shims}:$PATH"
+  unset _ws_sdk
+fi
+SDKENV
+fi
+export PATH="$HOME/.local/bin:${MISE_SHIMS_DIR:-$MISE_DATA_DIR/shims}:$PATH"
+if [[ $sdk_only == yes ]]; then install_sdks; exit; fi
 failed=()
 manual=()
 step() {
@@ -157,7 +193,7 @@ if [[ $platform == Darwin ]]; then
   mkdir -p "$zd"
   append_block "$zd/.zshenv" <<'ZSH'
 typeset -U path
-path=("$HOME/.local/bin" "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" $path)
+path=("$HOME/.local/bin" $path)
 [[ -x /opt/homebrew/bin/brew ]] && path+=(/opt/homebrew/bin)
 export PATH
 ZSH
@@ -177,7 +213,7 @@ fi
 ZSH
 else
   append_block "$HOME/.bashrc" <<'BASHRC'
-export PATH="$HOME/.local/bin:${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 command -v mise >/dev/null && eval "$(mise activate bash)"
 command -v starship >/dev/null && eval "$(starship init bash)"
 BASHRC

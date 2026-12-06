@@ -10,19 +10,20 @@ if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go.'
 if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), 7-Zip, Git, GitHub CLI (gh), Starship, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
 if ($Desktop) { Write-Output 'Personal apps: Another Redis Desktop Manager, DBX, Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Clash Verge Rev, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
+if (!$SdkRoot) { $SdkRoot = [Environment]::GetEnvironmentVariable('MISE_DATA_DIR', 'User') }
+if (!$SdkRoot) { $SdkRoot = $env:MISE_DATA_DIR }
+if (!$SdkRoot) { $SdkRoot = "$env:USERPROFILE\sdk" }
 foreach ($root in $AppRoot, $SdkRoot) {
     if ($root -and $root -notmatch '^[a-zA-Z]:[\\/]') { throw "Use an absolute drive path: $root" }
 }
 if ($AppRoot) { Write-Output "Application install location where supported: $AppRoot; new WSL distro: $AppRoot\WSL\$WslDistro" }
-if ($SdkRoot) { Write-Output "mise SDK data and shims: $SdkRoot" }
+Write-Output "mise SDK data and shims: $SdkRoot"
 if ($Plan) { return }
 foreach ($root in $AppRoot, $SdkRoot) {
     if ($root) { [IO.Directory]::CreateDirectory($root) | Out-Null }
 }
-if ($SdkRoot) {
-    $env:MISE_DATA_DIR = [IO.Path]::GetFullPath($SdkRoot)
-    [Environment]::SetEnvironmentVariable('MISE_DATA_DIR', $env:MISE_DATA_DIR, 'User')
-}
+$env:MISE_DATA_DIR = [IO.Path]::GetFullPath($SdkRoot)
+[Environment]::SetEnvironmentVariable('MISE_DATA_DIR', $env:MISE_DATA_DIR, 'User')
 
 
 function Invoke-Mise {

@@ -18,6 +18,8 @@ curl -fsSL https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/ma
 curl -fsSL https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/personal.sh -o workstation-personal.sh && bash workstation-personal.sh
 ```
 
+新机默认用 `$HOME/sdk` 作为 mise 数据目录。基础、个人和仅 SDK 三种安装方式都支持 `--sdk-root`，例如 `bash workstation.sh --sdk-root "$HOME/Developer/SDKs"`。以后省略参数会复用已保存的选择。用 `mise where maven@3.6.3` 可以查看具体版本的安装路径。
+
 ## Windows PowerShell
 
 ```powershell
@@ -36,7 +38,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-
 
 脚本设置新发行版默认 WSL 版本，检查目标发行版是否已注册。已安装但版本不同的目标会执行转换。首次启用系统功能可能要求管理员授权和重启，重启后用相同参数重跑。用 `wsl -l -v` 核对，首次运行 `wsl -d Ubuntu-24.04`（或指定的名称）完成用户初始化。
 
-Windows 两个入口均可指定目录，例如在下载脚本后运行：
+Windows 新机默认使用 `%USERPROFILE%\sdk`，已有的用户级 `MISE_DATA_DIR` 会继续生效。两个入口均可指定目录，例如在下载脚本后运行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -AppRoot 'D:\App' -SdkRoot 'D:\SDK'
