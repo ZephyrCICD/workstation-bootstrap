@@ -20,6 +20,8 @@ curl -fsSL https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/ma
 
 新机默认用 `$HOME/sdk` 作为 mise 数据目录。基础、个人和仅 SDK 三种安装方式都支持 `--sdk-root`，例如 `bash workstation.sh --sdk-root "$HOME/Developer/SDKs"`。以后省略参数会复用已保存的选择。用 `mise where maven@3.6.3` 可以查看具体版本的安装路径。
 
+macOS 使用默认 zsh 时，从 Dock 启动的 IDEA 会读取登录 shell 环境。脚本在 JetBrains 读取环境时将所选目录的 mise shims 放在 PATH 首位，并提供 JDK 17 的 `JAVA_HOME` 和 Maven 3.6.3 的 `MAVEN_HOME`。安装后完全退出并重新启动 IDEA，让 Agent 在项目目录运行 `java -version` 和 `mvn -v` 核对实际版本。IDEA 自己的 Maven 构建可在 Maven home path 选择 `MAVEN_HOME`，Project SDK 可按项目选 8、17 或 25。独立运行或重设环境的插件需要在其自身配置中指定工具路径。
+
 ## Windows PowerShell
 
 ```powershell

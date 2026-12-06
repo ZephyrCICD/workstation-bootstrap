@@ -94,6 +94,31 @@ if IFS= read -r _ws_sdk < "$HOME/.config/workstation-bootstrap/sdk-root"; then
 fi
 SDKENV
 fi
+# macOS path_helper runs after .zshenv. Restore shim priority after login setup
+# when JetBrains captures the environment for a GUI-launched IDE.
+if [[ $platform == Darwin ]]; then
+  login_rc="${ZDOTDIR:-$HOME}/.zlogin"
+  if ! grep -Fxq '# workstation-bootstrap JetBrains SDKs' "$login_rc" 2>/dev/null; then
+    cat >> "$login_rc" <<'IDEENV'
+
+# workstation-bootstrap JetBrains SDKs
+if [[ -n ${INTELLIJ_ENVIRONMENT_READER:-} && -n ${MISE_DATA_DIR:-} ]]; then
+  typeset -U path
+  path=("${MISE_SHIMS_DIR:-$MISE_DATA_DIR/shims}" $path)
+  path+=("$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin)
+  if (( $+commands[mise] )); then
+    if _ws_java=$(cd "$HOME" && mise exec java@temurin-17 -- printenv JAVA_HOME) && [[ -x "$_ws_java/bin/javac" ]]; then
+      export JAVA_HOME="$_ws_java"
+    fi
+    if _ws_maven=$(cd "$HOME" && mise where maven@3.6.3) && [[ -x "$_ws_maven/bin/mvn" ]]; then
+      export MAVEN_HOME="$_ws_maven"
+    fi
+    unset _ws_java _ws_maven
+  fi
+fi
+IDEENV
+  fi
+fi
 export PATH="$HOME/.local/bin:${MISE_SHIMS_DIR:-$MISE_DATA_DIR/shims}:$PATH"
 if [[ $sdk_only == yes ]]; then install_sdks; exit; fi
 failed=()
