@@ -36,6 +36,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -WslDistro Ubuntu-
 
 脚本设置新发行版默认 WSL 版本，检查目标发行版是否已注册。已安装但版本不同的目标会执行转换。首次启用系统功能可能要求管理员授权和重启，重启后用相同参数重跑。用 `wsl -l -v` 核对，首次运行 `wsl -d Ubuntu-24.04`（或指定的名称）完成用户初始化。
 
+Windows 两个入口均可指定目录，例如在下载脚本后运行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $file -AppRoot 'D:\App' -SdkRoot 'D:\SDK'
+```
+
+`-SdkRoot` 设置当前用户的 mise 数据目录（含各版本 SDK 和 shims），新开的终端和 IDE 会继承。已有 mise 工具保存在原目录，换目录后按需重新安装。`-AppRoot` 为 WinGet 安装器请求独立子目录，magpie 和新装的 WSL 发行版也使用该目录。已有应用和发行版保留原位置。安装器对目录参数的支持各异，Microsoft Store、系统组件和独立 Codex 安装器使用各自的默认位置，临时缓存也可能使用系统盘。重跑请沿用相同参数。
+
 ## 安装范围
 
 | 平台 | 基础环境 | 个人入口额外安装 |

@@ -2,14 +2,28 @@
 param(
     [switch]$Plan, [Alias('Personal')][switch]$Desktop, [switch]$SdkOnly,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$WslDistro = 'Ubuntu-24.04',
-    [ValidateSet(1,2)][int]$WslVersion = 2
+    [ValidateSet(1,2)][int]$WslVersion = 2,
+    [string]$AppRoot, [string]$SdkRoot
 )
 $ErrorActionPreference = 'Stop'
 if ($Desktop -and $SdkOnly) { throw 'Choose one mode.' }
 Write-Output 'Windows: mise; JDK 8, 17 (global), 25; Maven 3.6.3; Node 24; Python 3.14; Go.'
 if (!$SdkOnly) { Write-Output "WSL $WslVersion ($WslDistro), 7-Zip, Git, GitHub CLI (gh), Starship, Codex CLI, Claude Code, Antigravity CLI, magpie, Chrome, Sublime Text." }
 if ($Desktop) { Write-Output 'Personal apps: Another Redis Desktop Manager, DBX, Obsidian, T3 Code, Zed, Bruno, Zulip, VS Code, Toolbox, Tailscale, Clash Verge Rev, Outlook, ChatGPT, Antigravity Desktop and Claude Desktop.' }
+foreach ($root in $AppRoot, $SdkRoot) {
+    if ($root -and $root -notmatch '^[a-zA-Z]:[\\/]') { throw "Use an absolute drive path: $root" }
+}
+if ($AppRoot) { Write-Output "Application install location where supported: $AppRoot; new WSL distro: $AppRoot\WSL\$WslDistro" }
+if ($SdkRoot) { Write-Output "mise SDK data and shims: $SdkRoot" }
 if ($Plan) { return }
+foreach ($root in $AppRoot, $SdkRoot) {
+    if ($root) { [IO.Directory]::CreateDirectory($root) | Out-Null }
+}
+if ($SdkRoot) {
+    $env:MISE_DATA_DIR = [IO.Path]::GetFullPath($SdkRoot)
+    [Environment]::SetEnvironmentVariable('MISE_DATA_DIR', $env:MISE_DATA_DIR, 'User')
+}
+
 
 function Invoke-Mise {
     & mise @args
@@ -45,6 +59,10 @@ function Install-Sdks {
         Invoke-Mise exec -- go version
     } finally { Pop-Location }
 }
+$dataDir = if ($env:MISE_DATA_DIR) { $env:MISE_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'mise' }
+$shims = Join-Path $dataDir 'shims'
+$userPath = [Environment]::GetEnvironmentVariable('Path','User')
+if ($shims -notin ($userPath -split ';')) { [Environment]::SetEnvironmentVariable('Path', "$shims;$userPath", 'User') }
 if ($SdkOnly) { Install-Sdks; return }
 $failures = [Collections.Generic.List[string]]::new()
 function Install-Wsl {
@@ -77,7 +95,13 @@ function Install-Wsl {
         }
         return
     }
-    & $wsl --install -d $WslDistro --no-launch
+    $location = @()
+    if ($AppRoot) {
+        $wslParent = Join-Path $AppRoot 'WSL'
+        [IO.Directory]::CreateDirectory($wslParent) | Out-Null
+        $location = @('--location', (Join-Path $wslParent $WslDistro))
+    }
+    & $wsl --install -d $WslDistro --no-launch @location
     if ($LASTEXITCODE -eq 3010) {
         Write-Warning "Restart and rerun with the same -WslDistro $WslDistro."
     } elseif ($LASTEXITCODE -ne 0) {
@@ -91,7 +115,9 @@ try { Install-Wsl } catch { $failures.Add("WSL: $_") }
 function Install-App([string]$Id, [string]$Source = 'winget') {
     & winget list --exact --id $Id --source $Source --accept-source-agreements *> $null
     if ($LASTEXITCODE -eq 0) { Write-Output "Installed: $Id"; return }
-    & winget install --exact --id $Id --source $Source --accept-package-agreements --accept-source-agreements
+    $location = @()
+    if ($AppRoot -and $Source -eq 'winget') { $location = @('--location', (Join-Path $AppRoot $Id)) }
+    & winget install --exact --id $Id --source $Source --accept-package-agreements --accept-source-agreements @location
     # APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE also means already current.
     if ($LASTEXITCODE -notin 0, -1978335189, 3010) { $failures.Add("$Id ($LASTEXITCODE)") }
 }
@@ -104,9 +130,6 @@ foreach ($id in '7zip.7zip', 'Git.Git', 'GitHub.cli', 'jdx.mise', 'Starship.Star
 Refresh-Path
 try { Install-Sdks } catch { $failures.Add($_.Exception.Message) }
 
-$shims = Join-Path $env:LOCALAPPDATA 'mise\shims'
-$userPath = [Environment]::GetEnvironmentVariable('Path','User')
-if ($shims -notin ($userPath -split ';')) { [Environment]::SetEnvironmentVariable('Path', "$shims;$userPath", 'User') }
 $profileFile = $PROFILE.CurrentUserAllHosts
 $marker = '# workstation-bootstrap'
 if (!(Test-Path $profileFile) -or !(Select-String -LiteralPath $profileFile -SimpleMatch $marker -Quiet)) {
@@ -134,7 +157,7 @@ Install-App 'Google.AntigravityCLI'
 Install-App 'Google.Chrome'
 Install-App 'SublimeHQ.SublimeText.4'
 function Install-Magpie {
-    $dir = Join-Path $env:LOCALAPPDATA 'Programs\magpie'
+    $dir = if ($AppRoot) { Join-Path $AppRoot 'magpie' } else { Join-Path $env:LOCALAPPDATA 'Programs\magpie' }
     $exe = Join-Path $dir 'magpie.exe'
     if (!(Test-Path -LiteralPath $exe -PathType Leaf) -and !(Get-Command magpie.exe -ErrorAction SilentlyContinue)) {
         $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
