@@ -7,5 +7,5 @@ if [[ -r "$dir/install.sh" && -f "$dir/.gitignore" ]] && grep -Fq 'workstation-b
 fi
 base=$(mktemp)
 trap 'rm -f "$base"' EXIT
-curl --proto '=https' -fsSL --retry 3 https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/install.sh -o "$base"
+curl -q --connect-timeout 10 --max-time 90 --proto '=https' -fsSL --retry 3 https://raw.githubusercontent.com/ZephyrCICD/workstation-bootstrap/main/install.sh -o "$base"
 bash "$base" --personal "$@"

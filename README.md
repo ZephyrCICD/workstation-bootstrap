@@ -4,7 +4,20 @@
 
 ## macOS / Linux
 
-首次在 Mac 上运行时，若系统弹出命令行开发工具安装窗口，点击“安装”。完成后回到终端按回车继续，或重新运行同一命令。
+Mac 可以直接用系统自带的 Terminal。默认 zsh 可运行下面的 Bash 命令，无需提前安装 Git、Homebrew、Oh My Zsh 或完整 Xcode。使用普通账户启动，按 Homebrew 提示确认并输入管理员密码，避免给整个脚本加 `sudo`。
+
+**双击启动**。下载仓库并解压，打开 `setup-new-mac.command`，选择环境检查、清单预览、基础安装或完整安装。单独复制这个入口时会联网下载 `main` 分支的安装程序。若 U 盘未保留执行权限，可在终端输入 `/bin/bash` 和一个空格，拖入文件后按回车。
+
+**先检查新 Mac**。在解压后的仓库目录执行以下命令。`--plan` 只显示清单。`--doctor` 检查系统、开发工具、命令路径、Shell 配置语法、权限、磁盘空间和三个下载站点，不安装软件、不写配置。尚未安装的组件会标为待准备。网络检查失败时诊断返回非零，安装时仍会尝试实际下载。
+
+```bash
+/bin/bash install.sh --doctor
+/bin/bash install.sh --personal --plan
+```
+
+首次安装 Homebrew 时，官方安装程序会处理 Apple 命令行工具。已有 Homebrew 或官方安装后工具仍未就绪时，脚本会请求系统安装。若有弹窗请点击“安装”，脚本每 5 秒检查一次，最多等待 30 分钟。等待期间无需按回车，超时或中断后可重新运行。
+
+安装日志保存在 `~/Library/Logs/workstation-bootstrap/`，按次记录安装步骤、输出和失败状态。分享日志前请检查其中的本机路径和第三方安装器输出。Homebrew、开发工具、Git 或 mise 失败时会停止。可选软件失败时会继续尝试其余项目，最后列出失败项并返回非零状态。安装后打开新终端窗口使环境变量生效。
 
 仅安装基础环境：
 
@@ -70,5 +83,7 @@ Mac 个人入口安装微信输入法后，会在当前登录用户下启用微�
 重新执行同一入口即可续装。macOS 查询应用包及其可执行文件、Homebrew 安装记录；Windows 查询 WinGet、WSL 注册信息和独立程序；Linux 查询系统包、Flatpak 或独立程序。mise 复用已安装的相应版本。手动安装或登录、驱动授权等事项见运行输出。下载被打断的包可能需要重新下载。
 
 使用 `--plan` / `-Plan` 预览。原有的 `--desktop` / `-Desktop` 兼容入口仍包含基础和个人软件。已有 mise 时可通过基础入口指定 `--sdk-only` / `-SdkOnly`，只安装和验证 SDK。macOS/Linux 需要 Bash 和 curl；Windows 通过微软的命令行包管理工具 WinGet 检查和安装应用（例如 Git 和 Chrome）。在项目目录用 mise 配置覆盖全局版本。可执行 `mise exec -- mvn -v`、`mise exec -- go version` 检查。GUI 插件可使用 `mise which node` 和 `mise where java@temurin-17` 给出的实际路径。
+
+维护者可在 macOS 上运行 `/bin/bash test-mac.sh`。测试使用临时用户目录和模拟安装器，覆盖首次安装、断网、超时、关键依赖失败、单个软件失败和重复运行。
 
 代码采用 MIT 许可。

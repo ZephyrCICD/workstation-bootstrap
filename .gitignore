@@ -6,3 +6,5 @@
 !/install.ps1
 !/personal.sh
 !/personal.ps1
+!/setup-new-mac.command
+!/test-mac.sh
